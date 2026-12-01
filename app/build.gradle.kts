@@ -39,6 +39,9 @@ android {
   buildFeatures {
     compose = true
   }
+  sourceSets.named("test") {
+    resources.directories.add("schemas")
+  }
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
@@ -46,6 +49,16 @@ android {
       all { it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED") }
     }
   }
+}
+
+val roomSchemaDirectory = layout.projectDirectory.dir("schemas")
+ksp {
+  // The key/value overload accepts Windows paths containing spaces.
+  arg("room.schemaLocation", roomSchemaDirectory.asFile.absolutePath)
+}
+
+tasks.withType<com.google.devtools.ksp.gradle.KspAATask>().configureEach {
+  inputs.dir(roomSchemaDirectory).withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 dependencies {

@@ -24,7 +24,7 @@ import com.amkumirab.solostudying.data.entity.*
         RecurringQuestEntity::class,
     ],
     version = 13,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class SoloStudyingDatabase : RoomDatabase() {
     abstract fun soloStudyingDao(): SoloStudyingDao

@@ -1,0 +1,130 @@
+package com.amkumirab.solostudying.data
+
+import android.content.Context
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
+import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
+import androidx.test.core.app.ApplicationProvider
+import com.amkumirab.solostudying.data.dao.SESSION_RANGE_QUERY
+import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
+import com.amkumirab.solostudying.data.entity.StudySessionEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SessionTimestampMigrationTest {
+    @Test
+    fun `v13 upgrade keeps sessions and uses index`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val filename = "session-v13.db"
+        context.deleteDatabase(filename)
+        val samples = listOf(
+            session(30, 999L),
+            session(31, 1_000L),
+            session(32, 2_000L).copy(note = "Review page four."),
+            session(33, 2_000L).copy(bossId = null, bossName = null, isFreeStudy = true),
+            session(34, 3_000L),
+        )
+        try {
+            val fixture = createVersion13(context, filename)
+            try {
+                val oldDb = fixture.writableDatabase
+                assertEquals(13, oldDb.version)
+                oldDb.execSQL(
+                    "INSERT INTO bosses (id, name, difficulty, requiredMinutes, timeSpentSeconds, " +
+                        "isCompleted, createdAt, dungeonName, isRealBoss) " +
+                        "VALUES (7, 'Physics', 'Medium', 90, 1800, 0, 1000, 'Main Realm', 0)",
+                )
+                samples.forEach { row ->
+                    oldDb.execSQL(
+                        "INSERT INTO study_sessions (id, bossId, bossName, durationSeconds, xpEarned, " +
+                            "goldEarned, timestamp, wasCompleted, isFreeStudy, note) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        arrayOf<Any?>(
+                            row.id, row.bossId, row.bossName, row.durationSeconds, row.xpEarned,
+                            row.goldEarned, row.timestamp, row.wasCompleted, row.isFreeStudy, row.note,
+                        ),
+                    )
+                }
+                assertTrue(rangeQueryPlan(oldDb).any { it.contains("SCAN") && it.contains("study_sessions") })
+            } finally {
+                fixture.close()
+            }
+
+            val upgraded = SoloStudyingDatabase.builderWithMigrations(context, filename).build()
+            try {
+                val dao = upgraded.soloStudyingDao()
+                val allRows = dao.getAllSessions().first()
+                assertEquals(listOf(34, 32, 33, 31, 30), allRows.map { it.id })
+                assertEquals(samples, allRows.sortedBy { it.id })
+                assertEquals(1_800L, checkNotNull(dao.getBossById(7)).timeSpentSeconds)
+                assertEquals(listOf(32, 33, 31), dao.getSessionsBetween(1_000L, 3_000L).first().map { it.id })
+
+                val newDb = upgraded.openHelper.writableDatabase
+                assertEquals(14, newDb.version)
+                val plan = rangeQueryPlan(newDb)
+                assertTrue(plan.toString(), plan.any {
+                    it.contains("SEARCH") && it.contains("index_study_sessions_timestamp")
+                })
+                assertFalse(plan.toString(), plan.any { it.contains("TEMP B-TREE") })
+
+                val newId = dao.insertSession(session(0, 4_000L))
+                assertTrue(newId > 34)
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(filename)
+        }
+    }
+
+    private fun createVersion13(context: Context, filename: String): SupportSQLiteOpenHelper {
+        val path = "/${SoloStudyingDatabase::class.java.name}/13.json"
+        val schema = checkNotNull(javaClass.getResourceAsStream(path)) { "Missing released schema: $path" }
+            .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
+        val callback = object : SupportSQLiteOpenHelper.Callback(13) {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                val tables = schema.getJSONArray("entities")
+                for (i in 0 until tables.length()) {
+                    val table = tables.getJSONObject(i)
+                    val name = table.getString("tableName")
+                    fun execute(sql: String) = db.execSQL(sql.replace("\${TABLE_NAME}", name))
+                    execute(table.getString("createSql"))
+                    val indices = table.optJSONArray("indices") ?: continue
+                    for (j in 0 until indices.length()) {
+                        execute(indices.getJSONObject(j).getString("createSql"))
+                    }
+                }
+                val setup = schema.getJSONArray("setupQueries")
+                for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            }
+
+            override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+                error("The fixture must open at its original version")
+        }
+        return FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context).name(filename).callback(callback).build(),
+        )
+    }
+
+    private fun rangeQueryPlan(db: SupportSQLiteDatabase): List<String> =
+        db.query(SimpleSQLiteQuery("EXPLAIN QUERY PLAN $SESSION_RANGE_QUERY", arrayOf(1_000L, 3_000L)))
+            .use { cursor ->
+                val detail = cursor.getColumnIndexOrThrow("detail")
+                buildList { while (cursor.moveToNext()) add(cursor.getString(detail)) }
+            }
+
+    private fun session(id: Int, time: Long) = StudySessionEntity(
+        id = id, bossId = 7, bossName = "Physics", durationSeconds = 600, xpEarned = 10,
+        goldEarned = 5, timestamp = time, wasCompleted = true,
+    )
+}

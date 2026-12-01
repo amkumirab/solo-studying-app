@@ -23,7 +23,7 @@ import com.amkumirab.solostudying.data.entity.*
         DailyQuestEntity::class,
         RecurringQuestEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 abstract class SoloStudyingDatabase : RoomDatabase() {
@@ -33,21 +33,12 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: SoloStudyingDatabase? = null
 
-        fun getDatabase(context: Context): SoloStudyingDatabase {
-            return INSTANCE ?: synchronized(this) {
-                val builder = Room.databaseBuilder(
-                    context.applicationContext,
-                    SoloStudyingDatabase::class.java,
-                    "solo_studying_database"
-                )
-
-                // Only use fallbackToDestructiveMigration in development mode to safeguard production users
-                if (isDevelopmentMode(context)) {
-                    builder.fallbackToDestructiveMigration(dropAllTables = false)
-                }
-
-                // Add prepared migrations for release versions
-                builder.addMigrations(
+        internal fun builderWithMigrations(
+            context: Context,
+            name: String,
+        ): Builder<SoloStudyingDatabase> =
+            Room.databaseBuilder(context.applicationContext, SoloStudyingDatabase::class.java, name)
+                .addMigrations(
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
@@ -57,7 +48,17 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
                     MIGRATION_10_11,
                     MIGRATION_11_12,
                     MIGRATION_12_13,
+                    MIGRATION_13_14,
                 )
+
+        fun getDatabase(context: Context): SoloStudyingDatabase {
+            return INSTANCE ?: synchronized(this) {
+                val builder = builderWithMigrations(context, "solo_studying_database")
+
+                // Only use fallbackToDestructiveMigration in development mode to safeguard production users
+                if (isDevelopmentMode(context)) {
+                    builder.fallbackToDestructiveMigration(dropAllTables = false)
+                }
 
                 val instance = builder.build()
                 INSTANCE = instance
@@ -189,6 +190,14 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE bosses ADD COLUMN archivedAtMillis INTEGER")
                 db.execSQL("ALTER TABLE bosses ADD COLUMN secondGateOfId INTEGER")
                 db.execSQL("CREATE UNIQUE INDEX index_bosses_secondGateOfId ON bosses(secondGateOfId)")
+            }
+        }
+
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE INDEX `index_study_sessions_timestamp` ON `study_sessions` (`timestamp` DESC)",
+                )
             }
         }
 

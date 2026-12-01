@@ -140,7 +140,10 @@ data class RewardBalanceEntity(
     val purchaseCount: Int = 0
 )
 
-@Entity(tableName = "study_sessions")
+@Entity(
+    tableName = "study_sessions",
+    indices = [Index(value = ["timestamp"], orders = [Index.Order.DESC])],
+)
 data class StudySessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val bossId: Int?,

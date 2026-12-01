@@ -11,6 +11,10 @@ private const val VISIBLE_GOAL = """
     ))
 """
 
+internal const val SESSION_RANGE_QUERY =
+    "SELECT * FROM study_sessions WHERE timestamp >= :startMillis AND timestamp < :endMillis " +
+        "ORDER BY timestamp DESC, id ASC"
+
 @Dao
 interface SoloStudyingDao {
 
@@ -121,13 +125,10 @@ interface SoloStudyingDao {
     suspend fun insertOrUpdateBalance(balance: RewardBalanceEntity)
 
     // --- Study Sessions ---
-    @Query("SELECT * FROM study_sessions ORDER BY timestamp DESC")
+    @Query("SELECT * FROM study_sessions ORDER BY timestamp DESC, id ASC")
     fun getAllSessions(): Flow<List<StudySessionEntity>>
 
-    @Query(
-        "SELECT * FROM study_sessions WHERE timestamp >= :startMillis AND timestamp < :endMillis " +
-            "ORDER BY timestamp DESC",
-    )
+    @Query(SESSION_RANGE_QUERY)
     fun getSessionsBetween(startMillis: Long, endMillis: Long): Flow<List<StudySessionEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

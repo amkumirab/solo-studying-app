@@ -92,7 +92,7 @@ class DungeonStudyPlanPersistenceTest {
         source.query("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND type IN ('table', 'index') ORDER BY type DESC").use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.getString(0)
-                if (name !in listOf("bosses", "index_bosses_secondGateOfId", "room_master_table",
+                if (name !in listOf("bosses", "index_bosses_secondGateOfId", "index_study_sessions_timestamp", "room_master_table",
                         "android_metadata", "sqlite_sequence") && (version == 12 || name != "dungeons")
                 ) schema += cursor.getString(1)
             }
@@ -118,8 +118,7 @@ class DungeonStudyPlanPersistenceTest {
         )
         helper.writableDatabase
         helper.close()
-        val upgraded = Room.databaseBuilder(context, SoloStudyingDatabase::class.java, name)
-            .addMigrations(SoloStudyingDatabase.MIGRATION_11_12, SoloStudyingDatabase.MIGRATION_12_13)
+        val upgraded = SoloStudyingDatabase.builderWithMigrations(context, name)
             .setJournalMode(RoomDatabase.JournalMode.TRUNCATE).allowMainThreadQueries().build()
         try {
             val repo = SoloStudyingRepository(upgraded)

@@ -47,9 +47,11 @@ internal fun ProfileDestination(
     onReplayTutorial: () -> Unit,
 ) {
     val context = LocalContext.current
-    val history = if (section == ProfileSection.Overview || section == ProfileSection.History) {
-        status.sessions.collectAsStateWithLifecycle().value
-    } else emptyList()
+    val sessions = when (section) {
+        ProfileSection.Overview -> status.campaignSessions.collectAsStateWithLifecycle(emptyList()).value
+        ProfileSection.History -> status.sessions.collectAsStateWithLifecycle().value
+        else -> emptyList()
+    }
     val skillList = if (section == ProfileSection.Skills) {
         skills.skills.collectAsStateWithLifecycle().value
     } else emptyList()
@@ -61,7 +63,7 @@ internal fun ProfileDestination(
 
     StatsTab(
         profile = profile,
-        sessions = history,
+        sessions = sessions,
         skills = skillList,
         onCreateSkill = skills::createSkill,
         onDeleteSkill = skills::deleteSkill,
@@ -91,6 +93,7 @@ internal fun ProfileDestination(
         selectedSection = section,
         onSectionSelected = onSectionSelected,
         showSettingsHeader = false,
+        overviewInsights = { overviewProfile -> StudyInsightsSection(overviewProfile, status) },
     )
 }
 
@@ -120,6 +123,7 @@ fun StatsTab(
     selectedSection: ProfileSection? = null,
     onSectionSelected: ((ProfileSection) -> Unit)? = null,
     showSettingsHeader: Boolean = true,
+    overviewInsights: @Composable (UserProfileEntity) -> Unit = {},
 ) {
     val nonNullProfile = profile ?: UserProfileEntity()
     var localSection by rememberSaveable { mutableStateOf(ProfileSection.Overview) }
@@ -141,7 +145,7 @@ fun StatsTab(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when (section) {
-                    ProfileSection.Overview -> profileOverview(nonNullProfile, sessions)
+                    ProfileSection.Overview -> profileOverview(nonNullProfile, sessions, overviewInsights)
                     ProfileSection.Skills -> profileSkills(skills, { showSummonSkillDialog = true }, onDeleteSkill)
                     ProfileSection.History -> profileHistory(sessions) { sessionBeingEdited = it }
                     ProfileSection.Settings -> profileSettings(

@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,12 +48,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.amkumirab.solostudying.data.entity.StudySessionEntity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.domain.insights.InsightBucket
 import com.amkumirab.solostudying.domain.insights.InsightRange
 import com.amkumirab.solostudying.domain.insights.StudyInsights
-import com.amkumirab.solostudying.domain.insights.calculateStudyInsights
 import com.amkumirab.solostudying.ui.theme.DarkCardBorder
 import com.amkumirab.solostudying.ui.theme.DarkFantasySurface
 import com.amkumirab.solostudying.ui.theme.NeonBlueAccent
@@ -60,27 +60,30 @@ import com.amkumirab.solostudying.ui.theme.RpgEmerald
 import com.amkumirab.solostudying.ui.theme.RpgGold
 import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
+import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
 import kotlin.math.roundToInt
 
 @Composable
-fun StudyInsightsCard(
-    sessions: List<StudySessionEntity>,
+internal fun StudyInsightsSection(
     profile: UserProfileEntity,
+    status: StatusViewModel,
 ) {
-    var selectedRange by remember { mutableStateOf(InsightRange.Last7Days) }
     val targets = remember(profile.scheduleWeekdayMinutes, profile.scheduleMinutesPerDay) {
         profile.scheduleWeekdayMinutes.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .takeIf { it.size == 7 }
             ?: List(7) { profile.scheduleMinutesPerDay }
     }
-    val insights = remember(sessions, selectedRange, targets) {
-        calculateStudyInsights(
-            sessions = sessions,
-            range = selectedRange,
-            weekdayTargetMinutes = targets,
-        )
+    StudyInsightsCard { range ->
+        val source = remember(status, range, targets) { status.studyInsights(range, targets) }
+        key(source) { source.collectAsStateWithLifecycle(initialValue = null).value }
     }
+}
+
+@Composable
+internal fun StudyInsightsCard(insightsForRange: @Composable (InsightRange) -> StudyInsights?) {
+    var selectedRange by remember { mutableStateOf(InsightRange.Last7Days) }
+    val insights = insightsForRange(selectedRange)
 
     Column(
         modifier = Modifier
@@ -151,22 +154,29 @@ fun StudyInsightsCard(
             shape = RoundedCornerShape(16.dp),
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                InsightChart(insights = insights)
-                Spacer(Modifier.height(14.dp))
-                InsightMetrics(insights = insights)
-
-                if (insights.sessionCount == 0) {
+                if (insights == null) {
                     Text(
-                        text = "No study sessions in this range yet.",
+                        text = "Loading study insights…",
                         color = TextMuted,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
+                    InsightChart(insights = insights)
                     Spacer(Modifier.height(14.dp))
-                    InsightHighlights(insights = insights)
+                    InsightMetrics(insights = insights)
+
+                    if (insights.sessionCount == 0) {
+                        Text(
+                            text = "No study sessions in this range yet.",
+                            color = TextMuted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                        )
+                    } else {
+                        Spacer(Modifier.height(14.dp))
+                        InsightHighlights(insights = insights)
+                    }
                 }
             }
         }

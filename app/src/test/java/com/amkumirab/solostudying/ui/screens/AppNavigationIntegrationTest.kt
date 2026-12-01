@@ -122,6 +122,33 @@ class AppNavigationIntegrationTest {
         rule.onNodeWithText("Keep this note").assertExists()
     }
 
+    @Test fun `insight ranges refresh and all time still includes older sessions`() {
+        val period = SessionReadPeriod.current()
+        val dao = database.soloStudyingDao()
+        fun session(name: String, minutes: Long, daysAgo: Long) = StudySessionEntity(
+            bossId = null, bossName = name, durationSeconds = minutes * 60L,
+            timestamp = period.today.minusDays(daysAgo).atStartOfDay(period.zoneId).toInstant().toEpochMilli(),
+            xpEarned = 5, goldEarned = 2, wasCompleted = true,
+        )
+        runBlocking {
+            dao.insertSession(session("Physics", 20, 0))
+            dao.insertSession(session("Engineering", 30, 15))
+            dao.insertSession(session("History", 60, 75))
+        }
+        rule.setContent { SoloStudyingTheme { StudyInsightsSection(UserProfileEntity(), viewModel.statusViewModel) } }
+        fun waitForSubject(text: String) = rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        waitForSubject("Top subject: Physics · 20m")
+        rule.onNodeWithTag("insights_range_Last30Days").performClick().assertIsSelected()
+        waitForSubject("Top subject: Engineering · 30m")
+        runBlocking { dao.insertSession(session("Physics", 15, 0)) }
+        waitForSubject("Top subject: Physics · 35m")
+        rule.onNodeWithTag("insights_range_AllTime").performClick().assertIsSelected()
+        waitForSubject("Top subject: History · 1h")
+    }
+
     @Test fun `rewards refresh after a change made while another tab is visible`() {
         rule.setContent { SoloStudyingTheme { MainAppScreen(viewModel) } }
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty() }

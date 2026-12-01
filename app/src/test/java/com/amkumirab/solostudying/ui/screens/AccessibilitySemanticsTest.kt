@@ -26,6 +26,7 @@ import com.amkumirab.solostudying.data.entity.SkillEntity
 import com.amkumirab.solostudying.data.entity.DailyQuestEntity
 import com.amkumirab.solostudying.data.entity.RecurringQuestEntity
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
+import com.amkumirab.solostudying.domain.insights.calculateStudyInsights
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.domain.session.ProgressSummary
 import com.amkumirab.solostudying.domain.session.SessionEndState
@@ -619,10 +620,11 @@ class AccessibilitySemanticsTest {
 
         composeRule.setContent {
             MaterialTheme {
-                StudyInsightsCard(
-                    sessions = listOf(session),
-                    profile = UserProfileEntity(),
-                )
+                StudyInsightsCard { range ->
+                    calculateStudyInsights(
+                        sessions = listOf(session), range = range, weekdayTargetMinutes = List(7) { 45 },
+                    )
+                }
             }
         }
 

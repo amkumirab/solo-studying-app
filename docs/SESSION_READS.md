@@ -35,5 +35,25 @@ It checks the upgraded rows, notes, goal references, and next inserted ID.
 temporary sort. Existing v11 and v12 fixtures also upgrade through the full
 registered migration chain.
 
+## Recent Study Insights
+
+The 7- and 30-day views query SQLite for grouped counts, focus seconds, XP,
+and Gold for the selected period and the preceding comparison period. The
+query binds local midnight boundaries from the device's time zone rather
+than treating a day as 24 hours. Summary groups retain the ordering needed
+to break highlight ties, and the same subject-name rules are applied to both
+recent and lifetime results.
+
+The Profile overview's campaign report reads sessions from the current day.
+Only History or a selected All Time range reads full session history. No
+stored records or schema are changed by the insights query.
+
+In a synthetic local SQLite check with 50,000 rows and three recurring
+subjects, the 30-day query returned 180 groups including its comparison
+period, compared with 50,000 full rows before. The query plan searched the
+timestamp index for each local day and grouped the matching rows. This
+measures rows transferred, not device performance.
+
 References: [Room migrations](https://developer.android.com/training/data-storage/room/migrating-db-versions),
-[SQLite query plans](https://www.sqlite.org/eqp.html).
+[observable Room raw queries](https://developer.android.com/reference/kotlin/androidx/room/RawQuery),
+and [SQLite query plans](https://www.sqlite.org/eqp.html).

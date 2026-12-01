@@ -2,6 +2,7 @@ package com.amkumirab.solostudying.data.dao
 
 import androidx.room.*
 import com.amkumirab.solostudying.data.entity.*
+import com.amkumirab.solostudying.domain.insights.InsightSessionGroup
 import kotlinx.coroutines.flow.Flow
 
 private const val VISIBLE_GOAL = """
@@ -130,6 +131,12 @@ interface SoloStudyingDao {
 
     @Query(SESSION_RANGE_QUERY)
     fun getSessionsBetween(startMillis: Long, endMillis: Long): Flow<List<StudySessionEntity>>
+
+    @Query("SELECT * FROM study_sessions WHERE timestamp >= :startMillis ORDER BY timestamp DESC, id ASC")
+    fun getSessionsSince(startMillis: Long): Flow<List<StudySessionEntity>>
+
+    @RawQuery(observedEntities = [StudySessionEntity::class])
+    fun getRecentInsightGroups(query: RoomRawQuery): Flow<List<InsightSessionGroup>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: StudySessionEntity): Long

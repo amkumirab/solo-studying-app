@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Alignment
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -22,7 +23,11 @@ import com.amkumirab.solostudying.ui.theme.*
 
 import java.util.Calendar
 
-internal fun LazyListScope.profileOverview(nonNullProfile: UserProfileEntity, sessions: List<StudySessionEntity>) {
+internal fun LazyListScope.profileOverview(
+    nonNullProfile: UserProfileEntity,
+    sessions: List<StudySessionEntity>,
+    overviewInsights: @Composable (UserProfileEntity) -> Unit,
+) {
     val rankText = getRankLabel(nonNullProfile.level)
     // Player Profile Card
     item {
@@ -383,12 +388,7 @@ internal fun LazyListScope.profileOverview(nonNullProfile: UserProfileEntity, se
         }
     }
 
-    item {
-        StudyInsightsCard(
-            sessions = sessions,
-            profile = nonNullProfile,
-        )
-    }
+    item { overviewInsights(nonNullProfile) }
 
     // Broad analytical values
     item {

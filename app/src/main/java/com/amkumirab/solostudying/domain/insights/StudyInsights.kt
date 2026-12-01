@@ -44,9 +44,7 @@ fun calculateStudyInsights(
     timeZone: TimeZone = TimeZone.getDefault(),
     locale: Locale = Locale.getDefault(),
 ): StudyInsights {
-    val normalizedTargets = weekdayTargetMinutes.takeIf { it.size == 7 }
-        ?.map { it.coerceAtLeast(0) }
-        ?: List(7) { 45 }
+    val normalizedTargets = normalizeInsightTargets(weekdayTargetMinutes)
     val todayStart = startOfDay(nowMillis, timeZone)
     val rangeStart = when (val days = range.dayCount) {
         null -> sessions.minOfOrNull { startOfDay(it.timestamp, timeZone) } ?: todayStart
@@ -84,34 +82,57 @@ fun calculateStudyInsights(
         weekdayTargetMinutes = normalizedTargets,
         timeZone = timeZone,
     )
-    val bestDay = dailyTotals.maxByOrNull { it.value }
-    val subjectTotals = rangeSessions.groupBy(::sessionSubject)
+    val subjectTotals = rangeSessions.groupBy { insightSubject(it.bossName, it.isFreeStudy) }
         .mapValues { (_, records) -> records.sumOf { it.durationSeconds } }
-    val topSubject = subjectTotals.maxByOrNull { it.value }
 
-    val comparisonPercent = range.dayCount?.let { days ->
+    val previousSeconds = range.dayCount?.let { days ->
         val previousStart = addDays(rangeStart, -days, timeZone)
-        val previousSeconds = sessions
+        sessions
             .filter { it.timestamp in previousStart until rangeStart }
             .sumOf { it.durationSeconds }
-        if (previousSeconds > 0L) {
-            (((totalStudySeconds - previousSeconds).toDouble() / previousSeconds) * 100.0)
-                .roundToInt()
-        } else {
-            null
-        }
     }
 
-    return StudyInsights(
+    return summarizeStudyInsights(
         range = range,
         buckets = buckets,
         totalStudySeconds = totalStudySeconds,
         sessionCount = rangeSessions.size,
         totalXp = rangeSessions.sumOf { it.xpEarned },
         totalGold = rangeSessions.sumOf { it.goldEarned },
-        averageSessionSeconds = if (rangeSessions.isEmpty()) 0L else {
-            totalStudySeconds / rangeSessions.size
-        },
+        targetSeconds = targetSeconds,
+        bestDay = dailyTotals.maxByOrNull { it.value },
+        topSubject = subjectTotals.maxByOrNull { it.value },
+        previousSeconds = previousSeconds,
+        timeZone = timeZone,
+        locale = locale,
+    )
+}
+
+internal fun summarizeStudyInsights(
+    range: InsightRange,
+    buckets: List<InsightBucket>,
+    totalStudySeconds: Long,
+    sessionCount: Int,
+    totalXp: Int,
+    totalGold: Int,
+    targetSeconds: Long,
+    bestDay: Map.Entry<Long, Long>?,
+    topSubject: Map.Entry<String, Long>?,
+    previousSeconds: Long?,
+    timeZone: TimeZone,
+    locale: Locale,
+): StudyInsights {
+    val comparisonPercent = previousSeconds?.takeIf { it > 0L }?.let {
+        (((totalStudySeconds - it).toDouble() / it) * 100.0).roundToInt()
+    }
+    return StudyInsights(
+        range = range,
+        buckets = buckets,
+        totalStudySeconds = totalStudySeconds,
+        sessionCount = sessionCount,
+        totalXp = totalXp,
+        totalGold = totalGold,
+        averageSessionSeconds = if (sessionCount == 0) 0L else totalStudySeconds / sessionCount,
         targetSeconds = targetSeconds,
         targetCompletionPercent = if (targetSeconds <= 0L) 0 else {
             ((totalStudySeconds.toDouble() / targetSeconds) * 100.0).roundToInt()
@@ -213,9 +234,12 @@ private fun targetMinutesForDay(dayOfWeek: Int, targets: List<Int>): Int = when 
     else -> targets[0]
 }
 
-private fun sessionSubject(session: StudySessionEntity): String {
-    val rawName = session.bossName?.takeIf { it.isNotBlank() }
-        ?: if (session.isFreeStudy) "Free Study" else "Study Session"
+internal fun normalizeInsightTargets(minutes: List<Int>): List<Int> =
+    minutes.takeIf { it.size == 7 }?.map { it.coerceAtLeast(0) } ?: List(7) { 45 }
+
+internal fun insightSubject(bossName: String?, isFreeStudy: Boolean): String {
+    val rawName = bossName?.takeIf { it.isNotBlank() }
+        ?: if (isFreeStudy) "Free Study" else "Study Session"
     return rawName.substringBefore(" (")
 }
 

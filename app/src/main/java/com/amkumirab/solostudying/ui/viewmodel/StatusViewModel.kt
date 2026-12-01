@@ -9,23 +9,34 @@ import androidx.lifecycle.viewModelScope
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
+import com.amkumirab.solostudying.domain.insights.InsightRange
+import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
+import com.amkumirab.solostudying.domain.insights.StudyInsights
+import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
+import com.amkumirab.solostudying.domain.insights.calculateStudyInsights
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
 import com.amkumirab.solostudying.notification.NotificationHelper
 import com.amkumirab.solostudying.notification.NotificationReceiver
 import com.amkumirab.solostudying.notification.ReminderSettings
 import com.amkumirab.solostudying.notification.ReminderSettingsStore
 import com.amkumirab.solostudying.sound.RpgSoundManager
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import java.util.TimeZone
 
 internal data class MissedDayUpdate(
     val profile: UserProfileEntity,
@@ -77,6 +88,7 @@ class StatusViewModel(
     private val repository: SoloStudyingRepository,
     context: Context,
     private val todayProvider: () -> LocalDate = { LocalDate.now() },
+    private val insightDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     private val applicationContext = context.applicationContext
@@ -101,6 +113,33 @@ class StatusViewModel(
         repository.sessionsBetween(period.weekMillis, period.nextWeekMillis)
             .map { sessions -> WeekSessionHistory(period, sessions) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekSessionHistory(sessionPeriod.value, emptyList()))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal val campaignSessions: Flow<List<StudySessionEntity>> = sessionPeriod
+        .map { it.todayMillis }
+        .distinctUntilChanged()
+        .flatMapLatest(repository::sessionsSince)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun studyInsights(range: InsightRange, targets: List<Int>): Flow<StudyInsights> =
+        sessionPeriod.flatMapLatest { period ->
+            if (range == InsightRange.AllTime) {
+                repository.allSessions.map { sessions ->
+                    calculateStudyInsights(
+                        sessions = sessions,
+                        range = range,
+                        weekdayTargetMinutes = targets,
+                        nowMillis = period.todayMillis,
+                        timeZone = TimeZone.getTimeZone(period.zoneId.id),
+                    )
+                }
+            } else {
+                val recent = RecentInsightPeriod(range, period.today, period.zoneId)
+                repository.recentInsightGroups(recent).map { groups ->
+                    calculateRecentStudyInsights(recent, groups, targets)
+                }
+            }
+        }.flowOn(insightDispatcher)
 
     internal fun refreshSessionPeriod() {
         sessionPeriod.value = SessionReadPeriod.current()

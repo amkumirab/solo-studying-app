@@ -2,9 +2,11 @@ package com.amkumirab.solostudying.data.repository
 
 import androidx.room.withTransaction
 import com.amkumirab.solostudying.data.dao.SoloStudyingDao
+import com.amkumirab.solostudying.data.dao.recentInsightQuery
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.session.SessionNotePolicy
+import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.dungeon.DungeonStudyPlanInput
 import com.amkumirab.solostudying.domain.dungeon.DungeonGoalEdit
 import com.amkumirab.solostudying.domain.dungeon.MAX_GOAL_MINUTES
@@ -37,6 +39,12 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     fun sessionsBetween(startMillis: Long, endMillis: Long): Flow<List<StudySessionEntity>> =
         dao.getSessionsBetween(startMillis, endMillis).distinctUntilChanged()
+
+    internal fun sessionsSince(startMillis: Long): Flow<List<StudySessionEntity>> =
+        dao.getSessionsSince(startMillis).distinctUntilChanged()
+
+    internal fun recentInsightGroups(period: RecentInsightPeriod) =
+        dao.getRecentInsightGroups(recentInsightQuery(period)).distinctUntilChanged()
 
     suspend fun getBossById(id: Int): BossEntity? {
         return dao.getBossById(id)

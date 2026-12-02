@@ -138,6 +138,12 @@ interface SoloStudyingDao {
     @RawQuery(observedEntities = [StudySessionEntity::class])
     fun getRecentInsightGroups(query: RoomRawQuery): Flow<List<InsightSessionGroup>>
 
+    @Query("SELECT MIN(timestamp) FROM study_sessions")
+    suspend fun getEarliestSessionTimestamp(): Long?
+
+    @RawQuery
+    suspend fun readInsightGroups(query: RoomRawQuery): List<InsightSessionGroup>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: StudySessionEntity): Long
 

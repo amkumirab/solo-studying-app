@@ -1,10 +1,11 @@
 package com.amkumirab.solostudying.data.dao
 
 import androidx.room.RoomRawQuery
-import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
+import com.amkumirab.solostudying.domain.insights.MAX_INSIGHT_BATCH_DAYS
 
-internal fun recentInsightQuery(period: RecentInsightPeriod): RoomRawQuery {
-    val days = period.starts.zipWithNext()
+internal fun insightGroupsQuery(starts: List<Long>): RoomRawQuery {
+    require(starts.size in 2..(MAX_INSIGHT_BATCH_DAYS + 1))
+    val days = starts.zipWithNext()
     val placeholders = days.joinToString(", ") { "(?, ?)" }
     return RoomRawQuery(
         """

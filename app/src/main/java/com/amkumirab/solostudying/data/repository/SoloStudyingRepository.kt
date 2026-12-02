@@ -2,18 +2,22 @@ package com.amkumirab.solostudying.data.repository
 
 import androidx.room.withTransaction
 import com.amkumirab.solostudying.data.dao.SoloStudyingDao
-import com.amkumirab.solostudying.data.dao.recentInsightQuery
+import com.amkumirab.solostudying.data.dao.insightGroupsQuery
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.session.SessionNotePolicy
-import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.dungeon.DungeonStudyPlanInput
 import com.amkumirab.solostudying.domain.dungeon.DungeonGoalEdit
 import com.amkumirab.solostudying.domain.dungeon.MAX_GOAL_MINUTES
 import com.amkumirab.solostudying.domain.dungeon.isValid
+import com.amkumirab.solostudying.domain.insights.LifetimeInsightHistory
+import com.amkumirab.solostudying.domain.insights.LifetimeInsightPeriod
+import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.time.LocalDate
+import java.time.ZoneId
 
 enum class RewardPurchaseStatus {
     Purchased,
@@ -44,7 +48,22 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
         dao.getSessionsSince(startMillis).distinctUntilChanged()
 
     internal fun recentInsightGroups(period: RecentInsightPeriod) =
-        dao.getRecentInsightGroups(recentInsightQuery(period)).distinctUntilChanged()
+        dao.getRecentInsightGroups(insightGroupsQuery(period.starts)).distinctUntilChanged()
+
+    internal fun lifetimeInsightHistory(todayMillis: Long, zoneId: ZoneId): Flow<LifetimeInsightHistory> =
+        database.invalidationTracker.createFlow("study_sessions").map {
+            database.withTransaction {
+                val period = LifetimeInsightPeriod(todayMillis, zoneId, dao.getEarliestSessionTimestamp())
+                val groups = buildList {
+                    if (period.hasSessions) {
+                        for (starts in period.dayBatchesNewestFirst()) {
+                            addAll(dao.readInsightGroups(insightGroupsQuery(starts)))
+                        }
+                    }
+                }
+                LifetimeInsightHistory(period.rangeStart, period.endExclusive, zoneId, groups)
+            }
+        }.distinctUntilChanged()
 
     suspend fun getBossById(id: Int): BossEntity? {
         return dao.getBossById(id)

@@ -12,8 +12,8 @@ import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
 import com.amkumirab.solostudying.domain.insights.InsightRange
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.insights.StudyInsights
+import com.amkumirab.solostudying.domain.insights.calculateLifetimeStudyInsights
 import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
-import com.amkumirab.solostudying.domain.insights.calculateStudyInsights
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
 import com.amkumirab.solostudying.notification.NotificationHelper
 import com.amkumirab.solostudying.notification.NotificationReceiver
@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.TimeZone
 
 internal data class MissedDayUpdate(
     val profile: UserProfileEntity,
@@ -124,14 +123,8 @@ class StatusViewModel(
     internal fun studyInsights(range: InsightRange, targets: List<Int>): Flow<StudyInsights> =
         sessionPeriod.flatMapLatest { period ->
             if (range == InsightRange.AllTime) {
-                repository.allSessions.map { sessions ->
-                    calculateStudyInsights(
-                        sessions = sessions,
-                        range = range,
-                        weekdayTargetMinutes = targets,
-                        nowMillis = period.todayMillis,
-                        timeZone = TimeZone.getTimeZone(period.zoneId.id),
-                    )
+                repository.lifetimeInsightHistory(period.todayMillis, period.zoneId).map { history ->
+                    calculateLifetimeStudyInsights(history, targets)
                 }
             } else {
                 val recent = RecentInsightPeriod(range, period.today, period.zoneId)

@@ -56,13 +56,14 @@ fun calculateStudyInsights(
         .mapValues { (_, records) -> records.sumOf { it.durationSeconds } }
     val buckets = if (range == InsightRange.AllTime) {
         buildMonthlyBuckets(
-            sessions = rangeSessions,
             rangeStart = rangeStart,
             periodEnd = periodEnd,
             weekdayTargetMinutes = normalizedTargets,
             timeZone = timeZone,
             locale = locale,
-        )
+        ) { start, end ->
+            rangeSessions.filter { it.timestamp in start until end }.sumOf { it.durationSeconds }
+        }
     } else {
         buildDailyBuckets(
             rangeStart = rangeStart,
@@ -174,26 +175,20 @@ private fun buildDailyBuckets(
     return buckets
 }
 
-private fun buildMonthlyBuckets(
-    sessions: List<StudySessionEntity>,
+internal fun buildMonthlyBuckets(
     rangeStart: Long,
     periodEnd: Long,
     weekdayTargetMinutes: List<Int>,
     timeZone: TimeZone,
     locale: Locale,
+    studySecondsBetween: (Long, Long) -> Long,
 ): List<InsightBucket> {
-    val firstMonth = startOfMonth(rangeStart, timeZone)
     val labelFormat = SimpleDateFormat("MMM yy", locale).apply { this.timeZone = timeZone }
-    val buckets = mutableListOf<InsightBucket>()
-    var monthStart = firstMonth
-    while (monthStart < periodEnd) {
-        val nextMonth = addMonths(monthStart, 1, timeZone)
-        val bucketEnd = minOf(nextMonth, periodEnd)
-        buckets += InsightBucket(
+    return insightMonthStarts(rangeStart, periodEnd, timeZone).map { monthStart ->
+        val bucketEnd = minOf(addMonths(monthStart, 1, timeZone), periodEnd)
+        InsightBucket(
             label = labelFormat.format(monthStart),
-            studySeconds = sessions
-                .filter { it.timestamp in monthStart until bucketEnd }
-                .sumOf { it.durationSeconds },
+            studySeconds = studySecondsBetween(monthStart, bucketEnd),
             targetSeconds = sumDailyTargets(
                 startMillis = maxOf(monthStart, rangeStart),
                 endExclusiveMillis = bucketEnd,
@@ -201,12 +196,14 @@ private fun buildMonthlyBuckets(
                 timeZone = timeZone,
             ),
         )
-        monthStart = nextMonth
-    }
-    return buckets
+    }.toList()
 }
 
-private fun sumDailyTargets(
+internal fun insightMonthStarts(rangeStart: Long, periodEnd: Long, timeZone: TimeZone): Sequence<Long> =
+    generateSequence(startOfMonth(rangeStart, timeZone)) { addMonths(it, 1, timeZone) }
+        .takeWhile { it < periodEnd }
+
+internal fun sumDailyTargets(
     startMillis: Long,
     endExclusiveMillis: Long,
     weekdayTargetMinutes: List<Int>,
@@ -243,7 +240,7 @@ internal fun insightSubject(bossName: String?, isFreeStudy: Boolean): String {
     return rawName.substringBefore(" (")
 }
 
-private fun startOfDay(millis: Long, timeZone: TimeZone): Long = Calendar.getInstance(timeZone).apply {
+internal fun startOfDay(millis: Long, timeZone: TimeZone): Long = Calendar.getInstance(timeZone).apply {
     timeInMillis = millis
     set(Calendar.HOUR_OF_DAY, 0)
     set(Calendar.MINUTE, 0)
@@ -260,7 +257,7 @@ private fun startOfMonth(millis: Long, timeZone: TimeZone): Long = Calendar.getI
     set(Calendar.MILLISECOND, 0)
 }.timeInMillis
 
-private fun addDays(millis: Long, days: Int, timeZone: TimeZone): Long =
+internal fun addDays(millis: Long, days: Int, timeZone: TimeZone): Long =
     Calendar.getInstance(timeZone).apply {
         timeInMillis = millis
         add(Calendar.DAY_OF_YEAR, days)

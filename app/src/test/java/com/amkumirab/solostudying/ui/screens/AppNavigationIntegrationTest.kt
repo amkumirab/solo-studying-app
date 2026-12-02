@@ -147,6 +147,8 @@ class AppNavigationIntegrationTest {
         waitForSubject("Top subject: Physics · 35m")
         rule.onNodeWithTag("insights_range_AllTime").performClick().assertIsSelected()
         waitForSubject("Top subject: History · 1h")
+        runBlocking { dao.insertSession(session("Databases", 90, 150)) }
+        waitForSubject("Top subject: Databases · 1h 30m")
     }
 
     @Test fun `rewards refresh after a change made while another tab is visible`() {

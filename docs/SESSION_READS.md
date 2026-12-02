@@ -44,15 +44,29 @@ than treating a day as 24 hours. Summary groups retain the ordering needed
 to break highlight ties, and the same subject-name rules are applied to both
 recent and lifetime results.
 
-The Profile overview's campaign report reads sessions from the current day.
-Only History or a selected All Time range reads full session history. No
-stored records or schema are changed by the insights query.
-
 In a synthetic local SQLite check with 50,000 rows and three recurring
 subjects, the 30-day query returned 180 groups including its comparison
 period, compared with 50,000 full rows before. The query plan searched the
 timestamp index for each local day and grouped the matching rows. This
 measures rows transferred, not device performance.
+
+## Lifetime Study Insights
+
+All Time reads the earliest session timestamp and summarizes the covered
+period in bounded batches. SQLite returns counts, focus seconds, XP, and Gold
+per local day and stored subject rather than transferring full session rows
+or notes. The app builds the monthly chart from those summaries, preserving
+empty months, daily targets, and highlight tie rules. All batch reads share
+one database snapshot, refreshed when the sessions table changes.
+
+The Profile overview's campaign report still reads sessions from the current
+day. Only Profile History loads full session rows for display. This change
+does not modify the database schema, stored sessions, or notes.
+
+A synthetic SQLite check with 50,000 sessions over 2,000 days and three
+recurring subjects returned 6,000 groups instead of 50,000 full rows. The
+counts and total study seconds matched, and the query plan used the timestamp
+index. This measures rows transferred, not device performance.
 
 References: [Room migrations](https://developer.android.com/training/data-storage/room/migrating-db-versions),
 [observable Room raw queries](https://developer.android.com/reference/kotlin/androidx/room/RawQuery),

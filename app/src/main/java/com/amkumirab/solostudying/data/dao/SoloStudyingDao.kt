@@ -1,5 +1,6 @@
 package com.amkumirab.solostudying.data.dao
 
+import androidx.paging.PagingSource
 import androidx.room.*
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.insights.InsightSessionGroup
@@ -15,6 +16,8 @@ private const val VISIBLE_GOAL = """
 internal const val SESSION_RANGE_QUERY =
     "SELECT * FROM study_sessions WHERE timestamp >= :startMillis AND timestamp < :endMillis " +
         "ORDER BY timestamp DESC, id ASC"
+
+private const val SESSION_HISTORY_QUERY = "SELECT * FROM study_sessions ORDER BY timestamp DESC, id ASC"
 
 @Dao
 interface SoloStudyingDao {
@@ -126,8 +129,11 @@ interface SoloStudyingDao {
     suspend fun insertOrUpdateBalance(balance: RewardBalanceEntity)
 
     // --- Study Sessions ---
-    @Query("SELECT * FROM study_sessions ORDER BY timestamp DESC, id ASC")
+    @Query(SESSION_HISTORY_QUERY)
     fun getAllSessions(): Flow<List<StudySessionEntity>>
+
+    @Query(SESSION_HISTORY_QUERY)
+    fun sessionHistoryPagingSource(): PagingSource<Int, StudySessionEntity>
 
     @Query(SESSION_RANGE_QUERY)
     fun getSessionsBetween(startMillis: Long, endMillis: Long): Flow<List<StudySessionEntity>>

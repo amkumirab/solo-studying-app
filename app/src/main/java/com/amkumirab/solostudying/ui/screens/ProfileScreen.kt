@@ -24,9 +24,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.paging.PagingData
+import androidx.paging.compose.collectAsLazyPagingItems
 import com.amkumirab.solostudying.notification.ReminderSettings
 import com.amkumirab.solostudying.sound.RpgSoundManager
 import com.amkumirab.solostudying.sound.SoundSettings
@@ -34,6 +37,7 @@ import com.amkumirab.solostudying.ui.viewmodel.BattleViewModel
 import com.amkumirab.solostudying.ui.viewmodel.BreakViewModel
 import com.amkumirab.solostudying.ui.viewmodel.SkillViewModel
 import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
+import kotlinx.coroutines.flow.Flow
 
 @Composable
 internal fun ProfileDestination(
@@ -47,11 +51,9 @@ internal fun ProfileDestination(
     onReplayTutorial: () -> Unit,
 ) {
     val context = LocalContext.current
-    val sessions = when (section) {
-        ProfileSection.Overview -> status.campaignSessions.collectAsStateWithLifecycle(emptyList()).value
-        ProfileSection.History -> status.sessions.collectAsStateWithLifecycle().value
-        else -> emptyList()
-    }
+    val campaignSessions = if (section == ProfileSection.Overview) {
+        status.campaignSessions.collectAsStateWithLifecycle(emptyList()).value
+    } else emptyList()
     val skillList = if (section == ProfileSection.Skills) {
         skills.skills.collectAsStateWithLifecycle().value
     } else emptyList()
@@ -63,7 +65,8 @@ internal fun ProfileDestination(
 
     StatsTab(
         profile = profile,
-        sessions = sessions,
+        campaignSessions = campaignSessions,
+        historyPages = status.historyPages,
         skills = skillList,
         onCreateSkill = skills::createSkill,
         onDeleteSkill = skills::deleteSkill,
@@ -100,7 +103,8 @@ internal fun ProfileDestination(
 @Composable
 fun StatsTab(
     profile: UserProfileEntity?,
-    sessions: List<StudySessionEntity>,
+    campaignSessions: List<StudySessionEntity>,
+    historyPages: Flow<PagingData<StudySessionEntity>>,
     skills: List<SkillEntity>,
     onCreateSkill: (String, Int, String) -> Unit,
     onDeleteSkill: (SkillEntity) -> Unit,
@@ -128,6 +132,7 @@ fun StatsTab(
     val nonNullProfile = profile ?: UserProfileEntity()
     var localSection by rememberSaveable { mutableStateOf(ProfileSection.Overview) }
     val section = selectedSection ?: localSection
+    val history = if (section == ProfileSection.History) historyPages.collectAsLazyPagingItems() else null
     val select: (ProfileSection) -> Unit = { localSection = it; onSectionSelected?.invoke(it) }
     val sectionState = rememberSaveableStateHolder()
     var showSummonSkillDialog by remember { mutableStateOf(false) }
@@ -140,14 +145,16 @@ fun StatsTab(
         }
         sectionState.SaveableStateProvider(section.name) {
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().then(
+                    if (history != null) Modifier.testTag("profile_history_list") else Modifier
+                ),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 when (section) {
-                    ProfileSection.Overview -> profileOverview(nonNullProfile, sessions, overviewInsights)
+                    ProfileSection.Overview -> profileOverview(nonNullProfile, campaignSessions, overviewInsights)
                     ProfileSection.Skills -> profileSkills(skills, { showSummonSkillDialog = true }, onDeleteSkill)
-                    ProfileSection.History -> profileHistory(sessions) { sessionBeingEdited = it }
+                    ProfileSection.History -> profileHistory(checkNotNull(history)) { sessionBeingEdited = it }
                     ProfileSection.Settings -> profileSettings(
                         nonNullProfile, { showScheduleContractDialog = true },
                         reminderSettings, onReminderSettingsChange, onTriggerSimulatedNotification,

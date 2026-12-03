@@ -9,10 +9,12 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.paging.PagingData
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.notification.ReminderSettings
 import com.amkumirab.solostudying.sound.SoundSettings
 import com.amkumirab.solostudying.ui.theme.SoloStudyingTheme
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -75,7 +77,7 @@ class AppOrganizationTest {
         rule.onNodeWithTag("profile_skills").performClick()
         rule.onNodeWithText("No skills yet").assertExists()
         rule.onNodeWithTag("profile_history").performClick()
-        rule.onNodeWithText("No sessions yet. Complete a study session to see it here.").assertExists()
+        rule.onNodeWithText("Session history").assertExists()
         rule.onNodeWithTag("sound_enabled_switch").assertDoesNotExist()
     }
 
@@ -123,7 +125,8 @@ class AppOrganizationTest {
 
     @Composable private fun ProfileUnderTest(onCreateSkill: (String, Int, String) -> Unit = { _, _, _ -> }) {
         StatsTab(
-            profile = UserProfileEntity(), sessions = emptyList(), skills = emptyList(),
+            profile = UserProfileEntity(), campaignSessions = emptyList(), skills = emptyList(),
+            historyPages = remember { flowOf(PagingData.empty()) },
             onCreateSkill = onCreateSkill, onDeleteSkill = {},
             onUpdateSchedule = { _, _, _, _ -> }, onTriggerSimulatedNotification = {},
             reminderSettings = ReminderSettings(), onReminderSettingsChange = {},

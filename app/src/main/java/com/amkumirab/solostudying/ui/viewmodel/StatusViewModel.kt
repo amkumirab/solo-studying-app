@@ -6,6 +6,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.cachedIn
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
@@ -99,11 +102,16 @@ class StatusViewModel(
         initialValue = null
     )
 
-    val sessions: StateFlow<List<StudySessionEntity>> = repository.allSessions.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
-    )
+    internal val historyPages = Pager(
+        config = PagingConfig(
+            pageSize = 30,
+            initialLoadSize = 30,
+            prefetchDistance = 5,
+            enablePlaceholders = false,
+            maxSize = 150,
+        ),
+        pagingSourceFactory = repository::sessionHistoryPagingSource,
+    ).flow.cachedIn(viewModelScope)
 
     private val sessionPeriod = MutableStateFlow(SessionReadPeriod.current())
 

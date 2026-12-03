@@ -47,6 +47,8 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
     internal fun sessionsSince(startMillis: Long): Flow<List<StudySessionEntity>> =
         dao.getSessionsSince(startMillis).distinctUntilChanged()
 
+    internal fun sessionHistoryPagingSource() = dao.sessionHistoryPagingSource()
+
     internal fun recentInsightGroups(period: RecentInsightPeriod) =
         dao.getRecentInsightGroups(insightGroupsQuery(period.starts)).distinctUntilChanged()
 

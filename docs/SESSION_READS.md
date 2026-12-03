@@ -60,14 +60,30 @@ empty months, daily targets, and highlight tie rules. All batch reads share
 one database snapshot, refreshed when the sessions table changes.
 
 The Profile overview's campaign report still reads sessions from the current
-day. Only Profile History loads full session rows for display. This change
-does not modify the database schema, stored sessions, or notes.
+day. The lifetime summary does not modify the database schema, stored
+sessions, or notes.
 
 A synthetic SQLite check with 50,000 sessions over 2,000 days and three
 recurring subjects returned 6,000 groups instead of 50,000 full rows. The
 counts and total study seconds matched, and the query plan used the timestamp
 index. This measures rows transferred, not device performance.
 
+## Profile History
+
+The History tab requests 30 sessions on its first load. Room and Paging
+load 30 more at a time near the end of the visible records. The query keeps
+the existing timestamp-descending, ID-ascending order, and rows use their
+session IDs as stable list keys. The ViewModel caches the paging stream so
+returning to History can reuse loaded pages. Note changes invalidate the
+query without changing session IDs or the stored data format.
+
+A synthetic SQLite check backed by the timestamp index returned 30 session
+rows for the first page rather than 50,000 rows for the unbounded read. The
+first two pages matched the corresponding portion of the old list exactly.
+Room still counts records for paging, and deep offset reads can take longer
+than the first page. The row counts do not measure device performance.
+
 References: [Room migrations](https://developer.android.com/training/data-storage/room/migrating-db-versions),
 [observable Room raw queries](https://developer.android.com/reference/kotlin/androidx/room/RawQuery),
-and [SQLite query plans](https://www.sqlite.org/eqp.html).
+[SQLite query plans](https://www.sqlite.org/eqp.html), and
+[Paging with Compose](https://developer.android.com/topic/libraries/architecture/paging/v3-paged-data).

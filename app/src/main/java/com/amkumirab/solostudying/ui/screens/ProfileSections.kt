@@ -19,6 +19,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
+import androidx.paging.compose.itemKey
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.ui.theme.*
 
@@ -196,9 +199,9 @@ internal fun LazyListScope.profileSkills(
 
 }
 internal fun LazyListScope.profileHistory(
-    sessions: List<StudySessionEntity>, onEditNote: (StudySessionEntity) -> Unit,
+    history: LazyPagingItems<StudySessionEntity>,
+    onEditNote: (StudySessionEntity) -> Unit,
 ) {
-    // Section: Activity log list
     item {
         Text(
             text = "Session history",
@@ -210,7 +213,8 @@ internal fun LazyListScope.profileHistory(
         )
     }
 
-    if (sessions.isEmpty()) {
+    val loads = history.loadState
+    if (history.itemCount == 0 && loads.refresh is LoadState.NotLoading) {
         item {
             Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -225,15 +229,42 @@ internal fun LazyListScope.profileHistory(
                 )
             }
         }
-    } else {
-        items(items = sessions, key = { it.id }) { session ->
-            SessionHistoryCard(
-                session = session,
-                onEditNote = { onEditNote(session) },
-            )
+        return
+    }
+
+    val firstLoad = if (loads.refresh is LoadState.NotLoading) loads.prepend else loads.refresh
+    historyLoadStatus("history_start", firstLoad, history::retry)
+    items(count = history.itemCount, key = history.itemKey { it.id }, contentType = { "session" }) { index ->
+        history[index]?.let { session ->
+            SessionHistoryCard(session = session, onEditNote = { onEditNote(session) })
         }
     }
+    if (history.itemCount > 0) historyLoadStatus("history_end", loads.append, history::retry)
 }
+
+private fun LazyListScope.historyLoadStatus(key: String, load: LoadState, retry: () -> Unit) {
+    when (load) {
+        is LoadState.Loading -> item(key) {
+            Text(
+                text = "Loading sessions…",
+                modifier = Modifier.fillMaxWidth(),
+                color = TextMuted,
+                textAlign = TextAlign.Center,
+            )
+        }
+        is LoadState.Error -> item(key) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Could not load study history.", color = TextMuted, textAlign = TextAlign.Center)
+                TextButton(onClick = retry) { Text("Retry") }
+            }
+        }
+        is LoadState.NotLoading -> Unit
+    }
+}
+
 internal fun LazyListScope.profileSettings(
     nonNullProfile: UserProfileEntity, onEditSchedule: () -> Unit,
     reminderSettings: ReminderSettings, onReminderSettingsChange: (ReminderSettings) -> Unit,

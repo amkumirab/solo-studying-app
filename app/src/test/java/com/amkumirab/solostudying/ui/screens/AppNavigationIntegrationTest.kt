@@ -118,8 +118,64 @@ class AppNavigationIntegrationTest {
 
         rule.onNodeWithTag("bottom_nav_stats").performClick()
         rule.onNodeWithTag("profile_history").performClick()
-        rule.waitUntil(10_000) { rule.onAllNodesWithTag("session_history_31").fetchSemanticsNodes().isNotEmpty() }
+        waitForHistory(hasTestTag("session_history_31"))
         rule.onNodeWithText("Keep this note").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "port") // Fixed window dimensions can stall a text-field dialog in Robolectric.
+    fun `scrolling history loads older sessions and keeps their notes editable`() {
+        val dao = database.soloStudyingDao()
+        runBlocking {
+            for (id in 1..34) {
+                dao.insertSession(StudySessionEntity(
+                    id = id, bossId = null, bossName = "History session $id", durationSeconds = 600,
+                    timestamp = 1_750_000_000_000L + id * 1_000L, xpEarned = 10, goldEarned = 5,
+                    wasCompleted = true,
+                ))
+            }
+        }
+        rule.setContent { SoloStudyingTheme { MainAppScreen(viewModel) } }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("bottom_nav_stats").performClick()
+        rule.onNodeWithTag("profile_history").performClick()
+        waitForHistory(hasTestTag("session_history_34"))
+
+        val history = rule.onNodeWithTag("profile_history_list")
+        fun hasSessionKey(id: Int) = history.fetchSemanticsNode().config[SemanticsProperties.IndexForKey](id) >= 0
+        assertTrue(!hasSessionKey(2))
+        history.performScrollToIndex(30)
+        rule.waitUntil(10_000) { hasSessionKey(2) }
+        history.performScrollToKey(2)
+        rule.onNodeWithTag("edit_session_note_2").performScrollTo().performClick()
+        rule.onNodeWithTag("session_note_editor").performTextInput("Reviewed chapter two")
+        rule.onNodeWithTag("save_session_note").performClick()
+
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithText("Reviewed chapter two").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("session_note_preview_2").assertExists()
+    }
+
+    @Test fun `history shows the empty state after the first page loads`() {
+        rule.setContent { SoloStudyingTheme { MainAppScreen(viewModel) } }
+        rule.waitUntil(10_000) {
+            rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("bottom_nav_stats").performClick()
+        rule.onNodeWithTag("profile_history").performClick()
+        waitForHistory(hasText("No sessions yet. Complete a study session to see it here."))
+    }
+
+    private fun waitForHistory(matcher: SemanticsMatcher) {
+        rule.onNodeWithTag("profile_history").assertIsSelected()
+        try {
+            rule.waitUntil(10_000) { rule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
+        } catch (timeout: ComposeTimeoutException) {
+            throw AssertionError(rule.onNodeWithTag("profile_history_list").printToString(), timeout)
+        }
     }
 
     @Test fun `insight ranges refresh and all time still includes older sessions`() {

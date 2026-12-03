@@ -47,7 +47,6 @@ class SoloStudyingViewModel(
     val userProfile = statusViewModel.userProfile
     val rewards = shopViewModel.rewards
     val balances = shopViewModel.balances
-    val sessions = statusViewModel.sessions
     val reminderSettings = statusViewModel.reminderSettings
     val skills = skillViewModel.skills
     val tutorialState = tutorialViewModel.uiState

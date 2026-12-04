@@ -64,6 +64,15 @@ class FocusProfileStore(context: Context) {
 
     fun clear() = preferences.edit { remove(KEY_PROFILES) }
 
+    internal fun validateBackupProfiles(raw: String) {
+        val profiles = JSONArray(raw)
+        val ids = hashSetOf<String>()
+        require(profiles.length() <= 1_000)
+        repeat(profiles.length()) { index ->
+            require(ids.add(profiles.getJSONObject(index).toProfile().id))
+        }
+    }
+
     private fun FocusProfile.toJson() = JSONObject().apply {
         put("id", id)
         put("name", name.trim())

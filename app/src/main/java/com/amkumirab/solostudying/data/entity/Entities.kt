@@ -197,3 +197,6 @@ data class RecurringQuestEntity(
     val isActive: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
 )
+
+@Entity(tableName = "pending_backup_settings")
+internal data class PendingBackupSettingsEntity(@PrimaryKey val id: Int, val payload: String)

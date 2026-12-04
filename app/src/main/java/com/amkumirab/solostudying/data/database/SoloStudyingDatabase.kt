@@ -22,8 +22,9 @@ import com.amkumirab.solostudying.data.entity.*
         BossSkillEntity::class,
         DailyQuestEntity::class,
         RecurringQuestEntity::class,
+        PendingBackupSettingsEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class SoloStudyingDatabase : RoomDatabase() {
@@ -50,6 +51,7 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
                     MIGRATION_12_13,
                     MIGRATION_13_14,
                     MIGRATION_14_15,
+                    MIGRATION_15_16,
                 )
 
         fun getDatabase(context: Context): SoloStudyingDatabase {
@@ -213,6 +215,12 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
                 """.trimIndent())
                 db.execSQL("CREATE INDEX index_bosses_dungeonId ON bosses(dungeonId)")
                 db.execSQL("CREATE INDEX index_study_sessions_bossId ON study_sessions(bossId)")
+            }
+        }
+
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE pending_backup_settings (id INTEGER NOT NULL PRIMARY KEY, payload TEXT NOT NULL)")
             }
         }
 

@@ -70,7 +70,7 @@ class SessionTimestampMigrationTest {
                 assertEquals(listOf(32, 33, 31), dao.getSessionsBetween(1_000L, 3_000L).first().map { it.id })
 
                 val newDb = upgraded.openHelper.writableDatabase
-                assertEquals(15, newDb.version)
+                assertEquals(16, newDb.version)
                 val plan = rangeQueryPlan(newDb)
                 assertTrue(plan.toString(), plan.any {
                     it.contains("SEARCH") && it.contains("index_study_sessions_timestamp")

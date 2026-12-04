@@ -72,6 +72,7 @@ class AppOrganizationTest {
         rule.onNodeWithTag("profile_overview").assertIsSelected()
         rule.onNodeWithTag("profile_settings").performClick()
         rule.onNodeWithText("Settings").assertExists()
+        rule.onNodeWithTag("open_backup_settings").assertExists()
         rule.onNodeWithTag("profile_sections").assertDoesNotExist()
         rule.onNodeWithTag("back_to_profile").performClick()
         rule.onNodeWithTag("profile_skills").performClick()

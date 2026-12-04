@@ -29,6 +29,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".backup.BackupActivity" android:exported="false" />
+
         <receiver
             android:name=".notification.TimerAlarmDismissReceiver"
             android:exported="false" />

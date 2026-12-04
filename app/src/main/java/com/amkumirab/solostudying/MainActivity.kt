@@ -8,6 +8,15 @@ import android.os.Bundle
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModelProvider
@@ -15,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
+import com.amkumirab.solostudying.backup.BackupService
 import com.amkumirab.solostudying.notification.NotificationHelper
 import com.amkumirab.solostudying.notification.FocusSessionNotifier
 import com.amkumirab.solostudying.notification.TimerAlarmAlerts
@@ -27,6 +37,7 @@ import com.amkumirab.solostudying.ui.theme.enableSoloStudyingEdgeToEdge
 import com.amkumirab.solostudying.ui.viewmodel.SoloStudyingViewModel
 import com.amkumirab.solostudying.ui.viewmodel.SoloStudyingViewModelFactory
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 class MainActivity : ComponentActivity() {
   private lateinit var viewModel: SoloStudyingViewModel
@@ -34,6 +45,36 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableSoloStudyingEdgeToEdge()
+    finishRestoreAndStart(SoloStudyingDatabase.getDatabase(applicationContext))
+  }
+
+  private fun finishRestoreAndStart(database: SoloStudyingDatabase) {
+    lifecycleScope.launch {
+      try {
+        BackupService(applicationContext, database).finishPendingSettings()
+      } catch (cancelled: CancellationException) {
+        throw cancelled
+      } catch (_: Exception) {
+        setContent {
+          SoloStudyingTheme {
+            Scaffold { insets ->
+              Column(
+                Modifier.fillMaxSize().padding(insets).padding(20.dp),
+                verticalArrangement = Arrangement.Center,
+              ) {
+                Text("Could not finish opening your study data. Your records have not been cleared.")
+                Button(onClick = { finishRestoreAndStart(database) }) { Text("Retry") }
+              }
+            }
+          }
+        }
+        return@launch
+      }
+      if (!::viewModel.isInitialized) startApp(database)
+    }
+  }
+
+  private fun startApp(database: SoloStudyingDatabase) {
     RpgSoundManager.initialize(applicationContext)
 
     if (
@@ -54,7 +95,6 @@ class MainActivity : ComponentActivity() {
 
     prepareFocusAction(intent)
 
-    val database = SoloStudyingDatabase.getDatabase(applicationContext)
     val repository = SoloStudyingRepository(database)
     viewModel = ViewModelProvider(
       this,

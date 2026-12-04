@@ -30,6 +30,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
+import com.amkumirab.solostudying.backup.BackupActivity
 import com.amkumirab.solostudying.notification.ReminderSettings
 import com.amkumirab.solostudying.sound.RpgSoundManager
 import com.amkumirab.solostudying.sound.SoundSettings
@@ -155,13 +156,22 @@ fun StatsTab(
                     ProfileSection.Overview -> profileOverview(nonNullProfile, campaignSessions, overviewInsights)
                     ProfileSection.Skills -> profileSkills(skills, { showSummonSkillDialog = true }, onDeleteSkill)
                     ProfileSection.History -> profileHistory(checkNotNull(history)) { sessionBeingEdited = it }
-                    ProfileSection.Settings -> profileSettings(
-                        nonNullProfile, { showScheduleContractDialog = true },
-                        reminderSettings, onReminderSettingsChange, onTriggerSimulatedNotification,
-                        soundSettings, onSoundEnabledChange, onSoundVolumeChange, onPreviewSound,
-                        onReplayTutorial, breakSuggestionsEnabled, onBreakSuggestionsEnabledChange,
-                        focusShieldEnabled, focusShieldHasAccess, onFocusShieldEnabledChange, onRequestFocusShieldAccess,
-                    )
+                    ProfileSection.Settings -> {
+                        item {
+                            val context = LocalContext.current
+                            OutlinedButton(
+                                onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_backup_settings"),
+                            ) { Text("Backup & Restore") }
+                        }
+                        profileSettings(
+                            nonNullProfile, { showScheduleContractDialog = true },
+                            reminderSettings, onReminderSettingsChange, onTriggerSimulatedNotification,
+                            soundSettings, onSoundEnabledChange, onSoundVolumeChange, onPreviewSound,
+                            onReplayTutorial, breakSuggestionsEnabled, onBreakSuggestionsEnabledChange,
+                            focusShieldEnabled, focusShieldHasAccess, onFocusShieldEnabledChange, onRequestFocusShieldAccess,
+                        )
+                    }
                 }
             }
         }

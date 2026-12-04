@@ -19,7 +19,14 @@ data class DungeonEntity(
     @ColumnInfo(defaultValue = "127") val studyWeekdaysMask: Int = 127,
 )
 
-@Entity(tableName = "bosses", indices = [Index(value = ["secondGateOfId"], unique = true)])
+@Entity(
+    tableName = "bosses",
+    indices = [Index(value = ["secondGateOfId"], unique = true), Index("dungeonId")],
+    foreignKeys = [ForeignKey(
+        entity = DungeonEntity::class, parentColumns = ["id"], childColumns = ["dungeonId"],
+        onDelete = ForeignKey.SET_NULL,
+    )],
+)
 data class BossEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val name: String,
@@ -34,6 +41,7 @@ data class BossEntity(
     val isRealBoss: Boolean = false, // Real-life goals requiring manual confirmation
     val archivedAtMillis: Long? = null,
     val secondGateOfId: Int? = null,
+    val dungeonId: Int? = null,
 )
 
 @Entity(
@@ -142,7 +150,7 @@ data class RewardBalanceEntity(
 
 @Entity(
     tableName = "study_sessions",
-    indices = [Index(value = ["timestamp"], orders = [Index.Order.DESC])],
+    indices = [Index(value = ["timestamp"], orders = [Index.Order.DESC]), Index("bossId")],
 )
 data class StudySessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,

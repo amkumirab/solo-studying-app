@@ -23,7 +23,7 @@ import com.amkumirab.solostudying.data.entity.*
         DailyQuestEntity::class,
         RecurringQuestEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class SoloStudyingDatabase : RoomDatabase() {
@@ -49,6 +49,7 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
                     MIGRATION_11_12,
                     MIGRATION_12_13,
                     MIGRATION_13_14,
+                    MIGRATION_14_15,
                 )
 
         fun getDatabase(context: Context): SoloStudyingDatabase {
@@ -198,6 +199,20 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX `index_study_sessions_timestamp` ON `study_sessions` (`timestamp` DESC)",
                 )
+            }
+        }
+
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE bosses ADD COLUMN dungeonId INTEGER REFERENCES dungeons(id) ON DELETE SET NULL")
+                db.execSQL("""
+                    UPDATE bosses SET dungeonId = (
+                        SELECT CASE WHEN COUNT(*) = 1 THEN MIN(dungeons.id) END
+                        FROM dungeons WHERE dungeons.name = bosses.dungeonName
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX index_bosses_dungeonId ON bosses(dungeonId)")
+                db.execSQL("CREATE INDEX index_study_sessions_bossId ON study_sessions(bossId)")
             }
         }
 

@@ -92,7 +92,8 @@ class DungeonStudyPlanPersistenceTest {
         source.query("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND type IN ('table', 'index') ORDER BY type DESC").use { cursor ->
             while (cursor.moveToNext()) {
                 val name = cursor.getString(0)
-                if (name !in listOf("bosses", "index_bosses_secondGateOfId", "index_study_sessions_timestamp", "room_master_table",
+                if (name !in listOf("bosses", "index_bosses_secondGateOfId", "index_bosses_dungeonId",
+                        "index_study_sessions_bossId", "index_study_sessions_timestamp", "room_master_table",
                         "android_metadata", "sqlite_sequence") && (version == 12 || name != "dungeons")
                 ) schema += cursor.getString(1)
             }

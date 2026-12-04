@@ -36,7 +36,7 @@ class SessionTimestampMigrationTest {
             session(34, 3_000L),
         )
         try {
-            val fixture = createVersion13(context, filename)
+            val fixture = createFixture(context, filename, 13)
             try {
                 val oldDb = fixture.writableDatabase
                 assertEquals(13, oldDb.version)
@@ -70,7 +70,7 @@ class SessionTimestampMigrationTest {
                 assertEquals(listOf(32, 33, 31), dao.getSessionsBetween(1_000L, 3_000L).first().map { it.id })
 
                 val newDb = upgraded.openHelper.writableDatabase
-                assertEquals(14, newDb.version)
+                assertEquals(15, newDb.version)
                 val plan = rangeQueryPlan(newDb)
                 assertTrue(plan.toString(), plan.any {
                     it.contains("SEARCH") && it.contains("index_study_sessions_timestamp")
@@ -87,11 +87,49 @@ class SessionTimestampMigrationTest {
         }
     }
 
-    private fun createVersion13(context: Context, filename: String): SupportSQLiteOpenHelper {
-        val path = "/${SoloStudyingDatabase::class.java.name}/13.json"
+    @Test
+    fun `v14 migration links only unambiguous dungeon names and keeps progress`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val filename = "dungeon-link-v14.db"
+        context.deleteDatabase(filename)
+        try {
+            createFixture(context, filename, 14).use { fixture ->
+                val old = fixture.writableDatabase
+                old.execSQL("INSERT INTO dungeons (id,name,description,status,unlockedTitle) VALUES " +
+                    "(1,'Physics','','Unlocked',''),(2,'Duplicate','','Unlocked',''),(3,'Duplicate','','Unlocked','')")
+                old.execSQL("INSERT INTO bosses (id,name,difficulty,requiredMinutes,timeSpentSeconds," +
+                    "isCompleted,createdAt,dungeonName,isRealBoss) VALUES " +
+                    "(7,'Old goal','Medium',90,1800,0,1000,'Physics',0)," +
+                    "(8,'Ambiguous','Medium',90,60,0,1000,'Duplicate',0)," +
+                    "(9,'Missing','Medium',90,60,0,1000,'Legacy',0)")
+                old.execSQL("INSERT INTO study_sessions (id,bossId,bossName,durationSeconds,xpEarned,goldEarned," +
+                    "timestamp,wasCompleted,isFreeStudy,note) VALUES (9,7,'Old goal',120,5,3,2000,1,0,'Keep this')")
+            }
+            val upgraded = SoloStudyingDatabase.builderWithMigrations(context, filename).build()
+            try {
+                val dao = upgraded.soloStudyingDao()
+                assertEquals(1, dao.getBossById(7)?.dungeonId)
+                assertEquals(null, dao.getBossById(8)?.dungeonId)
+                assertEquals(null, dao.getBossById(9)?.dungeonId)
+                assertEquals("Legacy", dao.getBossById(9)?.dungeonName)
+                assertEquals(1800L, dao.getBossById(7)?.timeSpentSeconds)
+                assertEquals("Keep this", dao.getAllSessions().first().single().note)
+                dao.deleteDungeon(dao.getAllDungeons().first().first())
+                assertEquals(null, dao.getBossById(7)?.dungeonId)
+                assertEquals("Physics", dao.getBossById(7)?.dungeonName)
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(filename)
+        }
+    }
+
+    private fun createFixture(context: Context, filename: String, version: Int): SupportSQLiteOpenHelper {
+        val path = "/${SoloStudyingDatabase::class.java.name}/$version.json"
         val schema = checkNotNull(javaClass.getResourceAsStream(path)) { "Missing released schema: $path" }
             .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
-        val callback = object : SupportSQLiteOpenHelper.Callback(13) {
+        val callback = object : SupportSQLiteOpenHelper.Callback(version) {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 val tables = schema.getJSONArray("entities")
                 for (i in 0 until tables.length()) {

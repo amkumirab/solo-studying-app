@@ -75,27 +75,15 @@ class NotificationReceiver : BroadcastReceiver() {
         val todayDayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
         val dailyTargetMinutes = profile.getTargetMinutesForCalendarDay(todayDayOfWeek).coerceAtLeast(1)
 
-        // 2. Fetch Sessions to calculate study time today
-        val sessions = dao.getAllSessions().first()
-        val startOfToday = getStartOfTodayMillis()
-        val studiedSecondsToday = sessions
-            .filter { it.timestamp >= startOfToday }
-            .sumOf { it.durationSeconds }
-        val studiedMinutesToday = (studiedSecondsToday / 60).toInt()
-
-        // 3. Calculate Weekly Progress
-        val calendarForWeek = Calendar.getInstance()
-        calendarForWeek.set(Calendar.DAY_OF_WEEK, calendarForWeek.firstDayOfWeek)
-        calendarForWeek.set(Calendar.HOUR_OF_DAY, 0)
-        calendarForWeek.set(Calendar.MINUTE, 0)
-        calendarForWeek.set(Calendar.SECOND, 0)
-        calendarForWeek.set(Calendar.MILLISECOND, 0)
-        val startOfWeekMillis = calendarForWeek.timeInMillis
-
-        val studiedSecondsThisWeek = sessions
-            .filter { it.timestamp >= startOfWeekMillis }
-            .sumOf { it.durationSeconds }
-        val studiedMinutesThisWeek = (studiedSecondsThisWeek / 60).toInt()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val todayStart = calendar.timeInMillis
+        calendar.set(Calendar.DAY_OF_WEEK, calendar.firstDayOfWeek)
+        val totals = dao.getReminderStudyTotals(todayStart, calendar.timeInMillis)
+        val studiedMinutesToday = (totals.todaySeconds / 60).toInt()
+        val studiedMinutesThisWeek = (totals.weekSeconds / 60).toInt()
 
         val weeklyTargetMinutes = profile.scheduleWeekdayMinutes.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
@@ -155,13 +143,4 @@ class NotificationReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun getStartOfTodayMillis(): Long {
-        val calendar = Calendar.getInstance().apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        return calendar.timeInMillis
-    }
 }

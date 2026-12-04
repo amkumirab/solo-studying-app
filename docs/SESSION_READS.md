@@ -83,6 +83,12 @@ first two pages matched the corresponding portion of the old list exactly.
 Room still counts records for paging, and deep offset reads can take longer
 than the first page. The row counts do not measure device performance.
 
+## Reminder totals
+
+Daily reminders read only the day and week totals they display. SQLite sums
+eligible seconds with the same local calendar boundaries instead of returning
+session rows to the receiver.
+
 References: [Room migrations](https://developer.android.com/training/data-storage/room/migrating-db-versions),
 [observable Room raw queries](https://developer.android.com/reference/kotlin/androidx/room/RawQuery),
 [SQLite query plans](https://www.sqlite.org/eqp.html), and

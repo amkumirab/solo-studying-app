@@ -19,6 +19,8 @@ internal const val SESSION_RANGE_QUERY =
 
 private const val SESSION_HISTORY_QUERY = "SELECT * FROM study_sessions ORDER BY timestamp DESC, id ASC"
 
+data class ReminderStudyTotals(val todaySeconds: Long, val weekSeconds: Long)
+
 @Dao
 interface SoloStudyingDao {
 
@@ -146,6 +148,13 @@ interface SoloStudyingDao {
 
     @Query("SELECT * FROM study_sessions WHERE timestamp >= :startMillis ORDER BY timestamp DESC, id ASC")
     fun getSessionsSince(startMillis: Long): Flow<List<StudySessionEntity>>
+
+    @Query("""
+        SELECT COALESCE(SUM(CASE WHEN timestamp >= :todayStart THEN durationSeconds ELSE 0 END), 0) AS todaySeconds,
+               COALESCE(SUM(CASE WHEN timestamp >= :weekStart THEN durationSeconds ELSE 0 END), 0) AS weekSeconds
+        FROM study_sessions WHERE timestamp >= MIN(:todayStart, :weekStart)
+    """)
+    suspend fun getReminderStudyTotals(todayStart: Long, weekStart: Long): ReminderStudyTotals
 
     @RawQuery(observedEntities = [StudySessionEntity::class])
     fun getRecentInsightGroups(query: RoomRawQuery): Flow<List<InsightSessionGroup>>

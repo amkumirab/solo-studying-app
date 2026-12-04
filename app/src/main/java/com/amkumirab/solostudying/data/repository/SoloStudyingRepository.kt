@@ -14,6 +14,7 @@ import com.amkumirab.solostudying.domain.insights.LifetimeInsightHistory
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightPeriod
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.LocalDate
@@ -29,10 +30,10 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     private val dao: SoloStudyingDao = database.soloStudyingDao()
 
-    val allBosses: Flow<List<BossEntity>> = dao.getAllBosses()
-    val archivedBosses: Flow<List<BossEntity>> = dao.getArchivedBosses()
-    val allBossSteps: Flow<List<BossStepEntity>> = dao.getAllBossSteps()
     val allDungeons: Flow<List<DungeonEntity>> = dao.getAllDungeons()
+    val allBosses: Flow<List<BossEntity>> = goalsWithDungeonNames(dao.getAllBosses())
+    val archivedBosses: Flow<List<BossEntity>> = goalsWithDungeonNames(dao.getArchivedBosses())
+    val allBossSteps: Flow<List<BossStepEntity>> = dao.getAllBossSteps()
     val userProfile: Flow<UserProfileEntity?> = dao.getUserProfile()
     val allRewards: Flow<List<RewardItemEntity>> = dao.getAllRewards()
     val allBalances: Flow<List<RewardBalanceEntity>> = dao.getAllBalances()
@@ -67,12 +68,29 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
             }
         }.distinctUntilChanged()
 
+    private fun goalsWithDungeonNames(goals: Flow<List<BossEntity>>) =
+        goals.combine(allDungeons) { rows, dungeons ->
+            val names = dungeons.associate { it.id to it.name }
+            rows.map { goal -> names[goal.dungeonId]?.let { goal.copy(dungeonName = it) } ?: goal }
+        }.distinctUntilChanged()
+
     suspend fun getBossById(id: Int): BossEntity? {
-        return dao.getBossById(id)
+        val boss = dao.getBossById(id) ?: return null
+        val dungeon = boss.dungeonId?.let { dao.getDungeonById(it) }
+        return if (dungeon == null) boss else boss.copy(dungeonName = dungeon.name)
     }
 
-    suspend fun insertBoss(boss: BossEntity): Long {
-        return dao.insertBoss(boss)
+    suspend fun insertBoss(boss: BossEntity): Long = database.withTransaction {
+        val dungeon = if (boss.dungeonId != null) {
+            requireNotNull(dao.getDungeonById(boss.dungeonId)) { "Dungeon no longer exists" }
+        } else {
+            val matches = dao.getDungeonsNamed(boss.dungeonName)
+            matches.singleOrNull() ?: if (matches.isEmpty() && boss.dungeonName.isNotBlank()) {
+                val newDungeon = DungeonEntity(name = boss.dungeonName, description = "", status = "Unlocked")
+                newDungeon.copy(id = insertDungeonAndLinkGoals(newDungeon).toInt())
+            } else null
+        }
+        dao.insertBoss(boss.copy(dungeonId = dungeon?.id, dungeonName = dungeon?.name ?: boss.dungeonName))
     }
 
     suspend fun updateBoss(boss: BossEntity) {
@@ -114,6 +132,7 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
                 dungeonName = parent.dungeonName,
                 deadlineDate = parent.deadlineDate,
                 secondGateOfId = parentId,
+                dungeonId = parent.dungeonId,
             ))
             true
         }
@@ -139,18 +158,32 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
     }
 
     // --- Dungeon Operations ---
-    suspend fun insertDungeon(dungeon: DungeonEntity): Long {
-        return dao.insertDungeon(dungeon)
+    suspend fun insertDungeon(dungeon: DungeonEntity): Long = database.withTransaction {
+        insertDungeonAndLinkGoals(dungeon)
+    }
+
+    private suspend fun insertDungeonAndLinkGoals(dungeon: DungeonEntity): Long {
+        val id = dao.insertDungeon(dungeon)
+        if (dao.getDungeonsNamed(dungeon.name).size == 1) dao.linkLegacyGoals(id.toInt(), dungeon.name)
+        return id
     }
 
     suspend fun deleteDungeon(dungeon: DungeonEntity) {
         dao.deleteDungeon(dungeon)
     }
 
-    suspend fun saveDungeonStudyPlan(input: DungeonStudyPlanInput, today: LocalDate = LocalDate.now()) {
+    suspend fun saveDungeonStudyPlan(input: DungeonStudyPlanInput, today: LocalDate = LocalDate.now()): Int {
         require(input.isValid(today)) { "Invalid dungeon study plan" }
-        database.withTransaction {
-            val existing = dao.getDungeonByName(input.dungeonName)
+        return database.withTransaction {
+            val existing = if (input.dungeonId != null) {
+                requireNotNull(dao.getDungeonById(input.dungeonId)).also {
+                    require(it.name == input.dungeonName) { "Dungeon name changed" }
+                }
+            } else {
+                val matches = dao.getDungeonsNamed(input.dungeonName)
+                require(matches.size < 2) { "Select a specific dungeon for this plan" }
+                matches.singleOrNull()
+            }
             val dungeon = existing ?: DungeonEntity(
                 name = input.dungeonName, description = "", status = "Unlocked",
             )
@@ -160,13 +193,16 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
                 planDeadlineDate = input.deadline.toString(),
                 studyWeekdaysMask = input.weekdaysMask,
             )
-            if (existing == null) dao.insertDungeon(planned) else dao.updateDungeon(planned)
+            if (existing == null) insertDungeonAndLinkGoals(planned).toInt()
+            else existing.id.also { dao.updateDungeon(planned) }
         }
     }
 
-    suspend fun clearDungeonStudyPlan(name: String) {
+    suspend fun clearDungeonStudyPlan(name: String, dungeonId: Int? = null) {
         database.withTransaction {
-            val dungeon = dao.getDungeonByName(name) ?: return@withTransaction
+            val dungeon = if (dungeonId != null) dao.getDungeonById(dungeonId)
+                else dao.getDungeonsNamed(name).singleOrNull()
+            if (dungeon == null) return@withTransaction
             dao.updateDungeon(dungeon.copy(
                 targetMinutes = null, planStartDate = null, planDeadlineDate = null,
                 studyWeekdaysMask = 127,

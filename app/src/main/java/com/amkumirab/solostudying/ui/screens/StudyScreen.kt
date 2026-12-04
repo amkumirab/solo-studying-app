@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.dungeon.calculateDungeonStudyPlan
+import com.amkumirab.solostudying.domain.dungeon.findDungeon
 import com.amkumirab.solostudying.domain.today.TodayPlanItemType
 import com.amkumirab.solostudying.domain.today.buildTodayPlan
 import com.amkumirab.solostudying.quickstart.QuickStartSelection
@@ -67,7 +68,7 @@ internal fun DungeonTab(
     selectedSection: DungeonSection = DungeonSection.Today,
     onSectionSelected: (DungeonSection) -> Unit = {},
 ) {
-    var selectedDungeonCategory by rememberSaveable { mutableStateOf("All") }
+    var selectedDungeonKey by rememberSaveable { mutableStateOf<String?>(null) }
     var showDungeonPlanDialog by rememberSaveable { mutableStateOf(false) }
     var stepsBoss by remember { mutableStateOf<BossEntity?>(null) }
     var goalActionId by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -104,20 +105,32 @@ internal fun DungeonTab(
         }
     } else null
 
-    // Accumulate all distinct dungeon categories created by the player
-    val dungeonsList = remember(bosses, dungeons) {
-        listOf("All") + (bosses.map { it.dungeonName } + dungeons.filter { it.targetMinutes != null }.map { it.name })
-            .distinct().filter { it.isNotBlank() && it != "All" }
+    val dungeonByGoal = remember(bosses, dungeons) {
+        bosses.associate { it.id to it.findDungeon(dungeons) }
+    }
+    val dungeonsList = remember(bosses, dungeons, dungeonByGoal) {
+        val linkedIds = dungeonByGoal.values.mapNotNull { it?.id }.toSet()
+        val legacy = bosses.asSequence().filter { dungeonByGoal[it.id] == null }
+            .map { it.dungeonName }.filter { it.isNotBlank() && it != "All" }.distinct()
+            .map { DungeonEntity(name = it, description = "") }.toList()
+        listOf(null) + dungeons.filter { it.id in linkedIds || it.targetMinutes != null } + legacy
     }
 
-    val selectedDungeon = dungeons.firstOrNull { it.name == selectedDungeonCategory }
-    val selectedStudyPlan = remember(selectedDungeon, bosses, dashboardDate) {
-        selectedDungeon?.let { calculateDungeonStudyPlan(it, bosses, dashboardDate) }
+    val selectedDungeon = dungeonsList.firstOrNull { it?.categoryKey() == selectedDungeonKey }
+    val selectedStudyPlan = remember(selectedDungeon, bosses, dungeons, dashboardDate) {
+        selectedDungeon?.let { selected ->
+            calculateDungeonStudyPlan(
+                selected, bosses, dashboardDate, includeLegacyNames = dungeons.count { it.name == selected.name } == 1,
+            )
+        }
     }
 
-    val filteredBosses = remember(bosses, selectedDungeonCategory) {
-        bosses.filter { it.secondGateOfId == null &&
-            (selectedDungeonCategory == "All" || it.dungeonName == selectedDungeonCategory) }
+    val filteredBosses = remember(bosses, selectedDungeon, dungeonByGoal) {
+        bosses.filter { boss ->
+            boss.secondGateOfId == null && (selectedDungeon == null ||
+                if (selectedDungeon.id > 0) dungeonByGoal[boss.id]?.id == selectedDungeon.id
+                else dungeonByGoal[boss.id] == null && boss.dungeonName == selectedDungeon.name)
+        }
     }
     val visibleSecondGates = remember(bosses) { bosses.filter { it.secondGateOfId != null }.associateBy { it.secondGateOfId } }
     val archivedSecondGates = remember(deletedGoals) { deletedGoals.mapNotNull { it.secondGateOfId }.toSet() }
@@ -498,17 +511,22 @@ internal fun DungeonTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     dungeonsList.forEach { dung ->
-                        val isSel = selectedDungeonCategory == dung
+                        val isSel = selectedDungeon == dung
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(if (isSel) NeonBlueAccent else DarkFantasySurface)
                                 .border(1.dp, if (isSel) NeonBlueAccent else DarkCardBorder, RoundedCornerShape(20.dp))
-                                .clickable { selectedDungeonCategory = dung }
+                                .clickable { selectedDungeonKey = dung?.categoryKey() }
                                 .padding(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Text(
-                                text = dung.uppercase(),
+                                text = when {
+                                    dung == null -> "All"
+                                    dungeonsList.count { it?.name == dung.name } <= 1 -> dung.name
+                                    dung.id > 0 -> "${dung.name} (#${dung.id})"
+                                    else -> "${dung.name} (unlinked)"
+                                }.uppercase(),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontWeight = FontWeight.Bold,
                                     color = if (isSel) BlackFantasyBackground else TextWhite
@@ -526,7 +544,7 @@ internal fun DungeonTab(
                     OutlinedButton(
                         onClick = { showDungeonPlanDialog = true },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_dungeon_study_plan"),
-                    ) { Text(if (selectedDungeonCategory == "All") "Plan a dungeon" else "Set study target and deadline") }
+                    ) { Text(if (selectedDungeon == null) "Plan a dungeon" else "Set study target and deadline") }
                     Text(
                         "Plan a full course in hours and choose when to finish. Select a dungeon to see its progress.",
                         style = MaterialTheme.typography.bodySmall,
@@ -640,17 +658,18 @@ internal fun DungeonTab(
 
     if (showDungeonPlanDialog) {
         DungeonStudyPlanDialog(
-            initialDungeon = if (selectedDungeonCategory == "All") null else selectedDungeon
-                ?: DungeonEntity(name = selectedDungeonCategory, description = ""),
-            existingDungeons = dungeons + bosses.map { DungeonEntity(name = it.dungeonName, description = "") },
+            initialDungeon = selectedDungeon,
+            existingDungeons = dungeons + dungeonsList.filterNotNull().filter { it.id == 0 },
             bosses = bosses,
             today = dashboardDate,
             onDismiss = { showDungeonPlanDialog = false },
             onSave = { input ->
-                viewModel.dungeonViewModel.saveStudyPlan(input)
-                selectedDungeonCategory = input.dungeonName
+                val id = viewModel.dungeonViewModel.saveStudyPlan(input)
+                selectedDungeonKey = dungeonCategoryKey(id)
             },
-            onRemove = { viewModel.dungeonViewModel.clearStudyPlan(selectedDungeonCategory) },
+            onRemove = {
+                selectedDungeon?.let { viewModel.dungeonViewModel.clearStudyPlan(it.name, it.id.takeIf { id -> id > 0 }) }
+            },
         )
     }
 
@@ -726,3 +745,6 @@ internal fun DungeonSectionTabs(
         }
     }
 }
+private fun dungeonCategoryKey(id: Int) = "dungeon:$id"
+
+private fun DungeonEntity.categoryKey() = if (id > 0) dungeonCategoryKey(id) else "legacy:$name"

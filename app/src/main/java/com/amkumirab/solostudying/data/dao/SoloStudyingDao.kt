@@ -76,13 +76,19 @@ interface SoloStudyingDao {
     @Query("SELECT * FROM dungeons ORDER BY id ASC")
     fun getAllDungeons(): Flow<List<DungeonEntity>>
 
-    @Query("SELECT * FROM dungeons WHERE name = :name ORDER BY id ASC LIMIT 1")
-    suspend fun getDungeonByName(name: String): DungeonEntity?
+    @Query("SELECT * FROM dungeons WHERE name = :name ORDER BY id ASC")
+    suspend fun getDungeonsNamed(name: String): List<DungeonEntity>
+
+    @Query("SELECT * FROM dungeons WHERE id = :id")
+    suspend fun getDungeonById(id: Int): DungeonEntity?
+
+    @Query("UPDATE bosses SET dungeonId = :id WHERE dungeonId IS NULL AND dungeonName = :name")
+    suspend fun linkLegacyGoals(id: Int, name: String)
 
     @Update
     suspend fun updateDungeon(dungeon: DungeonEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert
     suspend fun insertDungeon(dungeon: DungeonEntity): Long
 
     @Delete

@@ -152,7 +152,7 @@ class DungeonViewModel(
 
     suspend fun saveStudyPlan(input: DungeonStudyPlanInput) = repository.saveDungeonStudyPlan(input)
 
-    suspend fun clearStudyPlan(name: String) = repository.clearDungeonStudyPlan(name)
+    suspend fun clearStudyPlan(name: String, dungeonId: Int? = null) = repository.clearDungeonStudyPlan(name, dungeonId)
 
     fun activateRedDungeonXpBoost() {
         viewModelScope.launch {

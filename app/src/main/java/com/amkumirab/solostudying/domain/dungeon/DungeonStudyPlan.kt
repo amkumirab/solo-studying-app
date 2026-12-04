@@ -14,6 +14,7 @@ data class DungeonStudyPlanInput(
     val targetMinutes: Int,
     val deadline: LocalDate,
     val weekdaysMask: Int,
+    val dungeonId: Int? = null,
 )
 
 fun DungeonStudyPlanInput.isValid(today: LocalDate = LocalDate.now()): Boolean =
@@ -56,13 +57,16 @@ fun calculateDungeonStudyPlan(
     dungeon: DungeonEntity,
     bosses: List<BossEntity>,
     today: LocalDate = LocalDate.now(),
+    includeLegacyNames: Boolean = true,
 ): DungeonStudyPlan? {
     val target = dungeon.targetMinutes?.takeIf { it in 1..MAX_DUNGEON_TARGET_MINUTES } ?: return null
     val start = runCatching { LocalDate.parse(dungeon.planStartDate) }.getOrNull() ?: return null
     val deadline = runCatching { LocalDate.parse(dungeon.planDeadlineDate) }.getOrNull() ?: return null
     if (start.isAfter(deadline) || dungeon.studyWeekdaysMask !in 1..127) return null
     val targetSeconds = target * 60L
-    val completed = bosses.asSequence().filter { it.dungeonName == dungeon.name }.fold(0L) { total, boss ->
+    val completed = bosses.asSequence().filter {
+        it.dungeonId?.let { id -> id == dungeon.id } ?: (includeLegacyNames && it.dungeonName == dungeon.name)
+    }.fold(0L) { total, boss ->
         (total + boss.timeSpentSeconds.coerceIn(0L, targetSeconds)).coerceAtMost(targetSeconds)
     }
     val remainingSeconds = targetSeconds - completed
@@ -87,6 +91,10 @@ fun calculateDungeonStudyPlan(
     }
     return DungeonStudyPlan(dungeon.name, target, completed, remaining, deadline, studyDays, daily, progress, status)
 }
+
+internal fun BossEntity.findDungeon(dungeons: List<DungeonEntity>): DungeonEntity? =
+    dungeonId?.let { id -> dungeons.firstOrNull { it.id == id } }
+        ?: if (dungeonId == null) dungeons.singleOrNull { it.name == dungeonName } else null
 
 private fun countStudyDays(start: LocalDate, end: LocalDate, mask: Int): Int {
     if (end.isBefore(start)) return 0

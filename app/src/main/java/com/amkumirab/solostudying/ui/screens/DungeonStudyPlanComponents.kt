@@ -99,6 +99,7 @@ internal fun DungeonStudyPlanDialog(
     onRemove: suspend () -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(initialDungeon?.name.orEmpty()) }
+    var dungeonId by rememberSaveable { mutableStateOf(initialDungeon?.id?.takeIf { it > 0 }) }
     var hours by rememberSaveable { mutableStateOf(initialDungeon?.targetMinutes?.let(::hoursInput).orEmpty()) }
     var deadline by rememberSaveable { mutableStateOf(initialDungeon?.planDeadlineDate.orEmpty()) }
     var mask by rememberSaveable { mutableIntStateOf(initialDungeon?.studyWeekdaysMask ?: 127) }
@@ -107,12 +108,13 @@ internal fun DungeonStudyPlanDialog(
     var confirmRemove by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val input = parseDungeonStudyPlanInput(name, hours, deadline, mask, today)
+    val input = parseDungeonStudyPlanInput(name, hours, deadline, mask, today)?.copy(dungeonId = dungeonId)
     val preview = input?.let {
         calculateDungeonStudyPlan(
-            DungeonEntity(name = it.dungeonName, description = "", targetMinutes = it.targetMinutes,
+            DungeonEntity(id = it.dungeonId ?: existingDungeons.singleOrNull { row -> row.name == it.dungeonName }?.id ?: 0,
+                name = it.dungeonName, description = "", targetMinutes = it.targetMinutes,
                 planStartDate = today.toString(), planDeadlineDate = it.deadline.toString(), studyWeekdaysMask = it.weekdaysMask),
-            bosses, today,
+            bosses, today, includeLegacyNames = existingDungeons.count { row -> row.name == it.dungeonName && row.id > 0 } <= 1,
         )
     }
     val submit: (Boolean) -> Unit = { remove ->
@@ -139,7 +141,7 @@ internal fun DungeonStudyPlanDialog(
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Set a course-sized target and spread it across the days you can study.", style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
-                    value = name, onValueChange = { name = it.take(100); error = null },
+                    value = name, onValueChange = { name = it.take(100); dungeonId = null; error = null },
                     label = { Text("Dungeon / course name") }, singleLine = true,
                     enabled = !saving && initialDungeon == null,
                     modifier = Modifier.fillMaxWidth().testTag("dungeon_plan_name"),
@@ -147,14 +149,17 @@ internal fun DungeonStudyPlanDialog(
                 if (initialDungeon == null && existingDungeons.isNotEmpty()) {
                     Text("Or choose an existing dungeon", style = MaterialTheme.typography.labelMedium)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        existingDungeons.distinctBy { it.name }.forEach { dungeon ->
+                        existingDungeons.forEach { dungeon ->
+                            val label = if (existingDungeons.count { it.name == dungeon.name } <= 1) dungeon.name
+                                else if (dungeon.id > 0) "${dungeon.name} (#${dungeon.id})" else "${dungeon.name} (unlinked)"
                             SuggestionChip(onClick = {
                                 name = dungeon.name
+                                dungeonId = dungeon.id.takeIf { it > 0 }
                                 hours = dungeon.targetMinutes?.let(::hoursInput).orEmpty()
                                 deadline = dungeon.planDeadlineDate.orEmpty()
                                 mask = dungeon.studyWeekdaysMask
                                 error = null
-                            }, label = { Text(dungeon.name) }, enabled = !saving)
+                            }, label = { Text(label) }, enabled = !saving)
                         }
                     }
                 }

@@ -26,6 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.dungeon.calculateDungeonStudyPlan
+import com.amkumirab.solostudying.domain.dungeon.findDungeon
 import com.amkumirab.solostudying.quickstart.QuickStartPreferences
 import com.amkumirab.solostudying.quickstart.QuickStartSelection
 import com.amkumirab.solostudying.quickstart.normalizeQuickStartSelection
@@ -296,8 +297,10 @@ fun MainAppScreen(viewModel: SoloStudyingViewModel) {
                                 selectedSkill = prepSelectedSkill,
                                 userProfile = userProfile ?: UserProfileEntity(),
                                 suggestedDailyMinutes = prepBoss?.let { boss ->
-                                    dungeons.firstOrNull { it.name == boss.dungeonName }?.let { dungeon ->
-                                        calculateDungeonStudyPlan(dungeon, bosses)?.minutesPerStudyDay
+                                    boss.findDungeon(dungeons)?.let { dungeon ->
+                                        calculateDungeonStudyPlan(
+                                            dungeon, bosses, includeLegacyNames = dungeons.count { it.name == dungeon.name } == 1,
+                                        )?.minutesPerStudyDay
                                     }
                                 },
                                 onBeginBattle = { sessionMinutes ->

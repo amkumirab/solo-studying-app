@@ -195,6 +195,7 @@ class TutorialViewModel(
                     difficulty = "Medium", // Standard medium boss
                     requiredMinutes = state.estimatedHours * 60,
                     dungeonName = state.dungeonName,
+                    dungeonId = dungeonId.toInt(),
                     isRealBoss = true // Wizard boss
                 )
             )

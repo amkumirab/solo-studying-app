@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.BossEntity
+import com.amkumirab.solostudying.data.entity.DungeonEntity
 import com.amkumirab.solostudying.data.entity.RewardBalanceEntity
 import com.amkumirab.solostudying.data.entity.RewardItemEntity
 import com.amkumirab.solostudying.data.entity.SkillEntity
@@ -51,11 +52,13 @@ class TransactionIntegrityTest {
     @Test
     fun `failed progression transaction rolls back every record`() = runBlocking {
         val profile = UserProfileEntity(gold = 100, xp = 20)
+        val dungeonId = repository.insertDungeon(DungeonEntity(name = "Main Realm", description = "")).toInt()
         val boss = BossEntity(
             id = 41,
             name = "Transaction Boss",
             difficulty = "Medium",
             requiredMinutes = 30,
+            dungeonId = dungeonId,
         )
         val skill = SkillEntity(
             id = 17,

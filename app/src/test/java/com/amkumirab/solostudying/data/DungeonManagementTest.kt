@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.BossEntity
 import com.amkumirab.solostudying.data.entity.BossStepEntity
+import com.amkumirab.solostudying.data.entity.DungeonEntity
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
 import com.amkumirab.solostudying.domain.dungeon.DungeonGoalEdit
@@ -112,8 +113,9 @@ class DungeonManagementTest {
     }
 
     private suspend fun goalWithProgress(completed: Boolean = false): BossEntity {
+        val dungeon = repository.insertDungeon(DungeonEntity(name = "Main Realm", description = "")).toInt()
         val goal = BossEntity(name = "Operating Systems", difficulty = "Medium", requiredMinutes = 180,
-            timeSpentSeconds = if (completed) 10_800 else 3_621, isCompleted = completed)
+            timeSpentSeconds = if (completed) 10_800 else 3_621, isCompleted = completed, dungeonId = dungeon)
         return goal.copy(id = repository.insertBoss(goal).toInt())
     }
 }

@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.amkumirab.solostudying.backup.BackupService
 import com.amkumirab.solostudying.backup.BackupPreferences
+import com.amkumirab.solostudying.backup.BackupPreview
 import com.amkumirab.solostudying.backup.MAX_BACKUP_BYTES
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
@@ -116,6 +117,29 @@ class LocalBackupTest {
             assertTrue(it.moveToFirst())
             assertEquals(0, it.getInt(0))
         }
+    }
+
+    @Test fun `a constraint failure inside replacement rolls back the live database`() = runBlocking {
+        val dao = database.soloStudyingDao()
+        dao.insertOrUpdateProfile(UserProfileEntity(xp = 10))
+        val bytes = ByteArrayOutputStream().also { service.exportTo(it) }.toByteArray()
+        val preview = service.preview(bytes.inputStream())
+        val original = UserProfileEntity(xp = 220, gold = 140)
+        dao.insertOrUpdateProfile(original)
+        val originalSession = StudySessionEntity(
+            id = 11, bossId = null, bossName = null, durationSeconds = 600L, xpEarned = 5, goldEarned = 3,
+            timestamp = 1_750_000_000_000, wasCompleted = true, note = "Existing notes remain",
+        )
+        dao.insertSession(originalSession)
+        val invalid = JSONObject(bytes.decodeToString())
+        val profiles = invalid.getJSONObject("tables").getJSONArray("user_profile")
+        profiles.put(profiles.getJSONArray(0))
+
+        assertTrue(runCatching {
+            service.restore(BackupPreview(preview.summary, invalid.toString().encodeToByteArray()))
+        }.isFailure)
+        assertEquals(original, dao.getProfileSync())
+        assertEquals(listOf(originalSession), dao.getAllSessions().first())
     }
 
     @Test fun `database relationships and planner survive restore into a different database`() = runBlocking {

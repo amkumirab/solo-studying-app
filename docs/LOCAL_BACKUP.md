@@ -39,6 +39,8 @@ Validation uses a temporary database. The live replacement and the pending
 settings record share a Room transaction. The pending record is only removed
 after the settings are saved. If the operation is interrupted, the next
 launch finishes applying these settings before opening the main app.
+An app upgrade without a supported database migration fails without clearing
+the database, including in test builds.
 
 This feature uses the [Android Storage Access Framework](https://developer.android.com/training/data-storage/shared/documents-files)
 and does not change Android's separate system backup behavior.

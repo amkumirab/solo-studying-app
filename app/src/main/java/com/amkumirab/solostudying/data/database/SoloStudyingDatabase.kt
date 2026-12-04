@@ -56,24 +56,7 @@ abstract class SoloStudyingDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): SoloStudyingDatabase {
             return INSTANCE ?: synchronized(this) {
-                val builder = builderWithMigrations(context, "solo_studying_database")
-
-                // Only use fallbackToDestructiveMigration in development mode to safeguard production users
-                if (isDevelopmentMode(context)) {
-                    builder.fallbackToDestructiveMigration(dropAllTables = false)
-                }
-
-                val instance = builder.build()
-                INSTANCE = instance
-                instance
-            }
-        }
-
-        private fun isDevelopmentMode(context: Context): Boolean {
-            return try {
-                0 != (context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)
-            } catch (e: Exception) {
-                true
+                INSTANCE ?: builderWithMigrations(context, "solo_studying_database").build().also { INSTANCE = it }
             }
         }
 

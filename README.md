@@ -84,7 +84,7 @@ whether a lock-screen activity or a notification is shown. See
 - **Study**: Goals for long-term courses, Focus for quick sessions, and Plan for weekly scheduling.
 - **Rewards**: your inventory and reward shop.
 - **Profile**: separate Overview, Skills, and History sections.
-- **Settings**: open the gear icon for study schedules, reminders, sound, breaks, focus controls, and [offline backup and restore](docs/LOCAL_BACKUP.md).
+- **Settings**: open the gear icon for study schedules, reminders, sound, breaks, [distraction alerts](docs/DISTRACTION_ALERTS.md), and [offline backup and restore](docs/LOCAL_BACKUP.md).
 
 The timer opens when you start a session. If you leave its screen, a session bar
 lets you return without ending your study. Existing focus-navigation warnings remain in place.

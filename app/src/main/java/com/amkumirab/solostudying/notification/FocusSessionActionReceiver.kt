@@ -3,6 +3,7 @@ package com.amkumirab.solostudying.notification
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.amkumirab.solostudying.focus.DistractionMonitorService
 import com.amkumirab.solostudying.focus.FocusSessionControlAction
 import com.amkumirab.solostudying.focus.FocusSessionStore
 import com.amkumirab.solostudying.focus.FocusShieldManager
@@ -56,6 +57,7 @@ class FocusSessionActionReceiver : BroadcastReceiver() {
                 focusShield.reconcile(sessionActive = true, sessionPaused = false)
                 FocusSessionNotifier.show(context, updated)
                 FocusSessionNotifier.scheduleCompletion(context, updated)
+                DistractionMonitorService.startIfEligible(context, updated)
                 FocusSessionActionEvents.notifyChanged()
             }
 

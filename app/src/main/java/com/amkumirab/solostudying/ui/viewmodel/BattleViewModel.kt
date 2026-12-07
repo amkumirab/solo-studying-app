@@ -17,6 +17,7 @@ import com.amkumirab.solostudying.domain.session.SessionSummary
 import com.amkumirab.solostudying.domain.session.goalSessionSeconds
 import com.amkumirab.solostudying.domain.session.goalCompletedBySession
 import com.amkumirab.solostudying.domain.streak.calculateStreakProgress
+import com.amkumirab.solostudying.focus.DistractionMonitorService
 import com.amkumirab.solostudying.focus.FocusSessionSnapshot
 import com.amkumirab.solostudying.focus.FocusSessionStore
 import com.amkumirab.solostudying.focus.FocusShieldManager
@@ -440,6 +441,7 @@ class BattleViewModel(
         refreshFocusShieldState()
         FocusSessionNotifier.cancelCompleted(applicationContext)
         publishFocusSessionState()
+        DistractionMonitorService.startIfEligible(applicationContext, focusSessionStore.read())
         timerJob = viewModelScope.launch {
             while (isBattleActive && !isBattlePaused && battleTimeLeftSeconds > 0L) {
                 delay(1000L)

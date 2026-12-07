@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.amkumirab.solostudying.MainActivity
 import com.amkumirab.solostudying.R
+import com.amkumirab.solostudying.focus.DistractionNotifications
 import com.amkumirab.solostudying.focus.FocusSessionSnapshot
 import com.amkumirab.solostudying.focus.FocusSessionStore
 import com.amkumirab.solostudying.focus.displayTitle
@@ -52,6 +53,7 @@ object FocusSessionNotifier {
             cancelActive(context)
             return
         }
+        if (snapshot.isPaused) DistractionNotifications.clearWarning(context)
         if (!canPostNotifications(context)) return
 
         val title = snapshot.displayTitle()
@@ -166,13 +168,14 @@ object FocusSessionNotifier {
 
     fun cancelActive(context: Context) {
         NotificationManagerCompat.from(context).cancel(ACTIVE_NOTIFICATION_ID)
+        DistractionNotifications.clearWarning(context)
     }
 
     fun cancelCompleted(context: Context) {
         NotificationManagerCompat.from(context).cancel(COMPLETED_NOTIFICATION_ID)
     }
 
-    private fun openSessionIntent(context: Context): PendingIntent {
+    internal fun openSessionIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
             action = MainActivity.ACTION_OPEN_FOCUS_SESSION
             flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP

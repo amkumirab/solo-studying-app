@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.PagingData
 import androidx.paging.compose.collectAsLazyPagingItems
 import com.amkumirab.solostudying.backup.BackupActivity
+import com.amkumirab.solostudying.focus.DistractionSettingsActivity
 import com.amkumirab.solostudying.notification.ReminderSettings
 import com.amkumirab.solostudying.sound.RpgSoundManager
 import com.amkumirab.solostudying.sound.SoundSettings
@@ -163,6 +164,13 @@ fun StatsTab(
                                 onClick = { context.startActivity(Intent(context, BackupActivity::class.java)) },
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_backup_settings"),
                             ) { Text("Backup & Restore") }
+                        }
+                        item {
+                            val context = LocalContext.current
+                            OutlinedButton(
+                                onClick = { context.startActivity(Intent(context, DistractionSettingsActivity::class.java)) },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("open_distraction_settings"),
+                            ) { Text("Distraction alerts") }
                         }
                         profileSettings(
                             nonNullProfile, { showScheduleContractDialog = true },

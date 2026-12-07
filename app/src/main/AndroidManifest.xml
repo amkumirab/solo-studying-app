@@ -41,6 +41,7 @@
         </activity>
 
         <activity android:name=".backup.BackupActivity" android:exported="false" />
+        <activity android:name=".focus.DistractionSettingsActivity" android:exported="false" />
 
         <service
             android:name=".focus.DistractionMonitorService"

@@ -5,4 +5,9 @@
     <string name="widget_description">Today\'s study progress, next quest, and quick focus shortcut</string>
     <string name="weekly_widget_title">Weekly Streak</string>
     <string name="weekly_widget_description">Current study streak and daily target progress for this week</string>
+    <string name="distraction_popup_title">Your study timer is still running</string>
+    <string name="distraction_popup_message">Return to your focus session, or stop the timer to save the time you studied.</string>
+    <string name="distraction_popup_return">Back to studying</string>
+    <string name="distraction_popup_stop">Stop timer</string>
+    <string name="distraction_popup_dismiss">Dismiss</string>
 </resources>

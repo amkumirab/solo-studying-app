@@ -3,4 +3,9 @@
 
     <style name="Theme.SoloStudying" parent="android:Theme.DeviceDefault.NoActionBar" />
     <style name="Theme.SoloStudying.Launcher" parent="Theme.SoloStudying" />
+    <style name="Theme.SoloStudying.DistractionPopup" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#22D3EE</item>
+        <item name="android:colorBackgroundFloating">#182235</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>

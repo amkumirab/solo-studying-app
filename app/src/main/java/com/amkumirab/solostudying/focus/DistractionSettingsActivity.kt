@@ -40,6 +40,10 @@ internal class DistractionSettingsActivity : ComponentActivity() {
                     },
                     onUsageAccess = { openSettings(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) },
                     onNotificationSettings = { openSettings(notificationSettingsIntent()) },
+                    onShowPopup = { store.setShowPopup(it); refresh() },
+                    onOverlayAccess = {
+                        openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
+                    },
                 )
             }
         }
@@ -59,6 +63,8 @@ internal class DistractionSettingsActivity : ComponentActivity() {
             settings = store.read(),
             hasUsageAccess = hasDistractionUsageAccess(this),
             notificationsAvailable = DistractionNotifications.canWarn(this),
+            supportsOverlay = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+            hasOverlayAccess = DistractionPopup.hasAccess(this),
             message = null,
         )
         DistractionMonitorService.startIfEligible(this, FocusSessionStore(this).read())

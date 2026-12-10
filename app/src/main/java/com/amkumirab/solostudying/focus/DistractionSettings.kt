@@ -9,6 +9,7 @@ import androidx.core.content.edit
 internal data class DistractionSettings(
     val enabled: Boolean,
     val selectedPackages: Set<String>,
+    val showPopup: Boolean = false,
 )
 
 internal data class SelectableDistractionApp(val packageName: String, val label: String)
@@ -21,9 +22,12 @@ internal class DistractionSettingsStore(context: Context) {
     fun read() = DistractionSettings(
         enabled = preferences.getBoolean("enabled", false),
         selectedPackages = preferences.getStringSet("selected_apps", null)?.toSet().orEmpty(),
+        showPopup = preferences.getBoolean("show_popup", false),
     )
 
     fun setEnabled(enabled: Boolean) = preferences.edit { putBoolean("enabled", enabled) }
+
+    fun setShowPopup(enabled: Boolean) = preferences.edit { putBoolean("show_popup", enabled) }
 
     fun setSelected(packageName: String, selected: Boolean) {
         val current = read().selectedPackages

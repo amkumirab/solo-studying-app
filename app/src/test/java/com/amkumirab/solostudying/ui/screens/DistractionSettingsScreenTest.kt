@@ -5,6 +5,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.runtime.mutableStateOf
 import com.amkumirab.solostudying.focus.DistractionSettings
 import com.amkumirab.solostudying.focus.DistractionSettingsScreen
 import com.amkumirab.solostudying.focus.DistractionSettingsUiState
@@ -55,5 +57,32 @@ class DistractionSettingsScreenTest {
         }
         rule.onNodeWithTag("distraction_app_example.video").assertIsOff().performClick()
         rule.runOnIdle { assertEquals("example.video" to true, choice) }
+    }
+
+    @Test fun `only requesting popups prompts for permission and turning them off leaves alerts enabled`() {
+        val settings = mutableStateOf(DistractionSettings(true, setOf("example.video")))
+        var permissionRequests = 0
+        rule.setContent {
+            SoloStudyingTheme {
+                DistractionSettingsScreen(
+                    state = DistractionSettingsUiState(
+                        settings.value, hasUsageAccess = true, notificationsAvailable = true,
+                        supportsOverlay = true,
+                    ),
+                    onBack = {}, onEnabled = {}, onSelected = { _, _ -> },
+                    onUsageAccess = {}, onNotificationSettings = {},
+                    onShowPopup = { settings.value = settings.value.copy(showPopup = it) },
+                    onOverlayAccess = { permissionRequests++ },
+                )
+            }
+        }
+        rule.onNodeWithText("Allow display over other apps").assertDoesNotExist()
+        val toggle = rule.onNodeWithTag("distraction_popup_switch")
+        toggle.assertIsOff().performClick()
+        rule.onNodeWithText("Allow display over other apps").performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(1, permissionRequests) }
+        toggle.performScrollTo().performClick().assertIsOff()
+        rule.onNodeWithText("Allow display over other apps").assertDoesNotExist()
+        rule.runOnIdle { assertEquals(true, settings.value.enabled) }
     }
 }

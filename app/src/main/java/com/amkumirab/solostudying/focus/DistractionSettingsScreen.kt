@@ -41,6 +41,8 @@ internal data class DistractionSettingsUiState(
     val notificationsAvailable: Boolean = false,
     val apps: List<SelectableDistractionApp>? = null,
     val message: String? = null,
+    val supportsOverlay: Boolean = false,
+    val hasOverlayAccess: Boolean = false,
 )
 
 @Composable
@@ -52,6 +54,8 @@ internal fun DistractionSettingsScreen(
     onUsageAccess: () -> Unit,
     onNotificationSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowPopup: (Boolean) -> Unit = {},
+    onOverlayAccess: () -> Unit = {},
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     val packages = state.settings.selectedPackages
@@ -69,6 +73,9 @@ internal fun DistractionSettingsScreen(
             }
             item {
                 DistractionAccessControls(state, onEnabled, onUsageAccess, onNotificationSettings)
+            }
+            if (state.settings.enabled && state.supportsOverlay) {
+                item { DistractionPopupControls(state, onShowPopup, onOverlayAccess) }
             }
             item {
                 HorizontalDivider()
@@ -106,6 +113,32 @@ internal fun DistractionSettingsScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DistractionPopupControls(
+    state: DistractionSettingsUiState,
+    onShowPopup: (Boolean) -> Unit,
+    onOverlayAccess: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().testTag("distraction_popup_switch")
+                .toggleable(state.settings.showPopup, role = Role.Switch, onValueChange = onShowPopup)
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Show a centered warning", Modifier.weight(1f))
+            Switch(checked = state.settings.showPopup, onCheckedChange = null)
+        }
+        Text(
+            "Show a popup over selected apps while the study timer runs. If it can't appear, you'll get a notification.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (state.settings.showPopup && !state.hasOverlayAccess) {
+            OutlinedButton(onClick = onOverlayAccess) { Text("Allow display over other apps") }
         }
     }
 }

@@ -8,6 +8,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.runtime.mutableStateOf
 import com.amkumirab.solostudying.focus.DistractionSettings
+import com.amkumirab.solostudying.focus.DistractionDelay
+import com.amkumirab.solostudying.focus.DistractionFeedback
 import com.amkumirab.solostudying.focus.DistractionSettingsScreen
 import com.amkumirab.solostudying.focus.DistractionSettingsUiState
 import com.amkumirab.solostudying.focus.SelectableDistractionApp
@@ -23,6 +25,37 @@ import org.robolectric.annotation.Config
 @Config(sdk = [36])
 class DistractionSettingsScreenTest {
     @get:Rule val rule = createComposeRule()
+
+    @Test fun `warning preferences are adjustable and recording is separately opted in`() {
+        val settings = mutableStateOf(DistractionSettings(true, emptySet()))
+        rule.setContent {
+            SoloStudyingTheme {
+                DistractionSettingsScreen(
+                    state = DistractionSettingsUiState(
+                        settings.value, hasUsageAccess = true, notificationsAvailable = true,
+                    ),
+                    onBack = {}, onEnabled = {}, onSelected = { _, _ -> },
+                    onUsageAccess = {}, onNotificationSettings = {},
+                    onDelay = { settings.value = settings.value.copy(delay = it) },
+                    onFeedback = { settings.value = settings.value.copy(feedback = it) },
+                    onRecordHistory = { settings.value = settings.value.copy(recordHistory = it) },
+                )
+            }
+        }
+        rule.onNodeWithText("Warning and history settings").performClick()
+        val recording = rule.onNodeWithTag("record_distraction_history")
+        recording.assertIsOff()
+        rule.onNodeWithText("Warning delay: 5 seconds").performClick()
+        rule.onNodeWithText("10 seconds").performClick()
+        rule.onNodeWithText("Warning feedback: Default").performClick()
+        rule.onNodeWithText("Vibration").performClick()
+        recording.performScrollTo().performClick()
+        rule.runOnIdle {
+            assertEquals(DistractionDelay.TenSeconds, settings.value.delay)
+            assertEquals(DistractionFeedback.Vibration, settings.value.feedback)
+            assertEquals(true, settings.value.recordHistory)
+        }
+    }
 
     @Test fun `access is not requested before opt in`() {
         var enabled = false

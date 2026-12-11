@@ -17,9 +17,11 @@ import com.amkumirab.solostudying.ui.theme.enableSoloStudyingEdgeToEdge
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 
 internal class DistractionSettingsActivity : ComponentActivity() {
     private val store by lazy { DistractionSettingsStore(this) }
+    private val history by lazy { DistractionHistoryStore(this) }
     private var state by mutableStateOf(DistractionSettingsUiState(DistractionSettings(false, emptySet())))
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,6 +45,12 @@ internal class DistractionSettingsActivity : ComponentActivity() {
                     onOverlayAccess = {
                         openSettings(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null)))
                     },
+                    onDelay = { store.setDelay(it); refresh() },
+                    onFeedback = { store.setFeedback(it); refresh() },
+                    onRecordHistory = { store.setRecordHistory(it); refresh() },
+                    onHistory = ::showHistory,
+                    onCloseHistory = { state = state.copy(history = null) },
+                    onClearHistory = { history.clear(); showHistory() },
                 )
             }
         }
@@ -50,6 +58,15 @@ internal class DistractionSettingsActivity : ComponentActivity() {
             val apps = withContext(Dispatchers.IO) { listDistractionApps(applicationContext) }
             state = state.copy(apps = apps)
         }
+    }
+
+    private fun showHistory() {
+        val today = LocalDate.now()
+        state = state.copy(history = DistractionHistoryView(
+            lastWeek = history.report(today, 7),
+            lastMonth = history.report(today, 30),
+            canClear = history.hasData(today),
+        ))
     }
 
     override fun onResume() {

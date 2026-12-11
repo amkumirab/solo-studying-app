@@ -43,6 +43,7 @@ internal data class DistractionSettingsUiState(
     val message: String? = null,
     val supportsOverlay: Boolean = false,
     val hasOverlayAccess: Boolean = false,
+    val history: DistractionHistoryView? = null,
 )
 
 @Composable
@@ -56,8 +57,15 @@ internal fun DistractionSettingsScreen(
     modifier: Modifier = Modifier,
     onShowPopup: (Boolean) -> Unit = {},
     onOverlayAccess: () -> Unit = {},
+    onDelay: (DistractionDelay) -> Unit = {},
+    onFeedback: (DistractionFeedback) -> Unit = {},
+    onRecordHistory: (Boolean) -> Unit = {},
+    onHistory: () -> Unit = {},
+    onCloseHistory: () -> Unit = {},
+    onClearHistory: () -> Unit = {},
 ) {
     var search by rememberSaveable { mutableStateOf("") }
+    var preferencesOpen by rememberSaveable { mutableStateOf(false) }
     val packages = state.settings.selectedPackages
     val apps = state.apps?.filter { it.label.contains(search.trim(), ignoreCase = true) }
     Scaffold(modifier) { insets ->
@@ -70,6 +78,7 @@ internal fun DistractionSettingsScreen(
                 TextButton(onClick = onBack) { Text("Back to settings") }
                 Text("Distraction alerts", style = MaterialTheme.typography.headlineSmall,
                     modifier = Modifier.semantics { heading() })
+                TextButton(onClick = { preferencesOpen = true }) { Text("Warning and history settings") }
             }
             item {
                 DistractionAccessControls(state, onEnabled, onUsageAccess, onNotificationSettings)
@@ -115,6 +124,13 @@ internal fun DistractionSettingsScreen(
             }
         }
     }
+    if (preferencesOpen && state.history == null) {
+        DistractionOptionsDialog(
+            state.settings, onDelay, onFeedback, onRecordHistory, onHistory,
+            onClose = { preferencesOpen = false },
+        )
+    }
+    state.history?.let { DistractionHistoryDialog(it, onClearHistory, onCloseHistory) }
 }
 
 @Composable
@@ -166,7 +182,7 @@ private fun DistractionAccessControls(
             Switch(checked = enabled, onCheckedChange = null)
         }
         if (enabled && !state.hasUsageAccess) {
-            Text("Usage Access lets Solo Studying see which app is open. It checks recent app changes during focus only. No app content or activity history is saved or sent.")
+            Text("Usage Access lets Solo Studying see which app is open while you study. No app content is read or sent. Recording distraction statistics is optional.")
             OutlinedButton(onClick = onUsageAccess) { Text("Open Usage Access settings") }
         }
         if (enabled && !state.notificationsAvailable) {

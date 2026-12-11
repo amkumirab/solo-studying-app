@@ -27,6 +27,7 @@ import androidx.compose.ui.window.Dialog
 import com.amkumirab.solostudying.domain.session.ProgressSummary
 import com.amkumirab.solostudying.domain.session.SessionEndState
 import com.amkumirab.solostudying.domain.session.SessionSummary
+import com.amkumirab.solostudying.focus.DistractionReportContent
 import com.amkumirab.solostudying.focuscycle.FocusCyclePhase
 import com.amkumirab.solostudying.ui.theme.*
 import com.amkumirab.solostudying.ui.viewmodel.SoloStudyingViewModel
@@ -430,6 +431,18 @@ fun SessionSummaryDialog(
                 summary.streakMessage?.let { SummaryNotice(text = it, color = RpgRuby) }
                 if (summary.skillUnlocked) {
                     SummaryNotice(text = "New skill trait unlocked", color = NeonBlueAccent)
+                }
+
+                summary.distractions?.let { report ->
+                    Spacer(Modifier.height(16.dp))
+                    Text(
+                        "Distraction check",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextWhite,
+                        modifier = Modifier.fillMaxWidth().semantics { heading() },
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    DistractionReportContent(report)
                 }
 
                 Spacer(Modifier.height(16.dp))

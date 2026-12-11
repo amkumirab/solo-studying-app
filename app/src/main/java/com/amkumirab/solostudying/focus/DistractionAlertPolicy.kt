@@ -1,5 +1,12 @@
 package com.amkumirab.solostudying.focus
 
+internal enum class DistractionDelay(val millis: Long, val label: String) {
+    Immediate(0L, "As soon as detected"),
+    FiveSeconds(5_000L, "5 seconds"),
+    TenSeconds(10_000L, "10 seconds"),
+    ThirtySeconds(30_000L, "30 seconds"),
+}
+
 internal class DistractionAlertPolicy {
     private var selectedAppInFront: String? = null
     private var observedAtMillis = 0L
@@ -13,10 +20,10 @@ internal class DistractionAlertPolicy {
         warnedDuringVisit = false
     }
 
-    fun alertDue(elapsedMillis: Long): String? =
+    fun alertDue(elapsedMillis: Long, delay: DistractionDelay = DistractionDelay.FiveSeconds): String? =
         selectedAppInFront?.takeIf {
             !warnedDuringVisit && elapsedMillis >= nextAlertAtMillis &&
-                elapsedMillis - observedAtMillis >= VISIT_MILLIS
+                elapsedMillis - observedAtMillis >= delay.millis
         }
 
     fun markAlerted(elapsedMillis: Long) {
@@ -25,7 +32,6 @@ internal class DistractionAlertPolicy {
     }
 
     private companion object {
-        const val VISIT_MILLIS = 5_000L
         const val COOLDOWN_MILLIS = 60_000L
     }
 }

@@ -7,6 +7,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DistractionAlertPolicyTest {
+    @Test fun `warning delay is configurable without bypassing the cooldown`() {
+        val policy = DistractionAlertPolicy()
+        policy.observe("example.video", 1_000L)
+        assertEquals("example.video", policy.alertDue(1_000L, DistractionDelay.Immediate))
+        assertNull(policy.alertDue(10_999L, DistractionDelay.TenSeconds))
+        assertEquals("example.video", policy.alertDue(11_000L, DistractionDelay.TenSeconds))
+        assertNull(policy.alertDue(30_999L, DistractionDelay.ThirtySeconds))
+        assertEquals("example.video", policy.alertDue(31_000L, DistractionDelay.ThirtySeconds))
+        policy.markAlerted(31_000L)
+        policy.observe("example.social", 33_000L)
+        assertNull(policy.alertDue(90_999L, DistractionDelay.Immediate))
+        assertEquals("example.social", policy.alertDue(91_000L, DistractionDelay.Immediate))
+    }
+
     @Test fun `a selected app must stay open before the warning`() {
         val policy = DistractionAlertPolicy()
         policy.observe("example.video", 1_000L)

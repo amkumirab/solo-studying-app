@@ -43,7 +43,7 @@ internal class DistractionMonitorService : Service() {
             return START_NOT_STICKY
         }
         if (monitoring?.isActive == true) return START_NOT_STICKY
-        DistractionNotifications.createChannels(this)
+        DistractionNotifications.createChannels(this, settings.read().feedback)
         try {
             ServiceCompat.startForeground(
                 this, DistractionNotifications.MONITOR_ID, DistractionNotifications.status(this),
@@ -95,18 +95,21 @@ internal class DistractionMonitorService : Service() {
                 popup.dismiss()
                 popupUntil = 0L
             }
-            val alert = policy.alertDue(elapsed)
+            val preferences = settings.read()
+            val alert = policy.alertDue(elapsed, preferences.delay)
             val current = sessions.read()
             if (alert != null && screenAvailable() &&
                 current?.runningWindowStart() == window &&
                 alert in eligibleSelection(System.currentTimeMillis(), current)
             ) {
-                val shown = settings.read().showPopup && popup.show(
+                val shown = preferences.showPopup && popup.show(
                     onReturn = { openStudySession(alert, window, MainActivity.ACTION_OPEN_FOCUS_SESSION) },
                     onStop = { openStudySession(alert, window, MainActivity.ACTION_FINISH_FOCUS_SESSION) },
                 )
                 if (shown) popupUntil = elapsed + POPUP_DURATION_MILLIS
-                if (shown || DistractionNotifications.warn(this)) policy.markAlerted(elapsed)
+                val notified = (!shown || preferences.feedback.notifyAlongsidePopup) &&
+                    DistractionNotifications.warn(this, preferences.feedback)
+                if (shown || notified) policy.markAlerted(elapsed)
             }
             delay(POLL_MILLIS)
         }
@@ -126,9 +129,9 @@ internal class DistractionMonitorService : Service() {
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP,
             ))
         } catch (_: ActivityNotFoundException) {
-            DistractionNotifications.warn(this)
+            DistractionNotifications.warn(this, settings.read().feedback)
         } catch (_: SecurityException) {
-            DistractionNotifications.warn(this)
+            DistractionNotifications.warn(this, settings.read().feedback)
         }
     }
 
@@ -136,7 +139,7 @@ internal class DistractionMonitorService : Service() {
         val current = settings.read()
         if (!current.enabled || current.selectedPackages.isEmpty() ||
             !isDistractionMonitorWindow(snapshot, now, breaks.readSession()?.let { it.endTimeMillis > now } == true) ||
-            !hasDistractionUsageAccess(this) || !DistractionNotifications.canWarn(this)
+            !hasDistractionUsageAccess(this) || !DistractionNotifications.canWarn(this, current.feedback)
         ) return emptySet()
         return current.selectedPackages
     }
@@ -167,7 +170,7 @@ internal class DistractionMonitorService : Service() {
             if (!isDistractionMonitorWindow(snapshot, now)) return
             val settings = DistractionSettingsStore(context).read()
             if (!settings.enabled || settings.selectedPackages.isEmpty() ||
-                !hasDistractionUsageAccess(context) || !DistractionNotifications.canWarn(context)) return
+                !hasDistractionUsageAccess(context) || !DistractionNotifications.canWarn(context, settings.feedback)) return
             try {
                 ContextCompat.startForegroundService(context, Intent(context, DistractionMonitorService::class.java))
             } catch (_: IllegalStateException) {

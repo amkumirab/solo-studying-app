@@ -25,7 +25,6 @@ internal class DistractionSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableSoloStudyingEdgeToEdge()
-        DistractionNotifications.createChannels(this)
         setContent {
             SoloStudyingTheme {
                 DistractionSettingsScreen(
@@ -59,10 +58,12 @@ internal class DistractionSettingsActivity : ComponentActivity() {
     }
 
     private fun refresh() {
+        val settings = store.read()
+        DistractionNotifications.createChannels(this, settings.feedback)
         state = state.copy(
-            settings = store.read(),
+            settings = settings,
             hasUsageAccess = hasDistractionUsageAccess(this),
-            notificationsAvailable = DistractionNotifications.canWarn(this),
+            notificationsAvailable = DistractionNotifications.canWarn(this, settings.feedback),
             supportsOverlay = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
             hasOverlayAccess = DistractionPopup.hasAccess(this),
             message = null,

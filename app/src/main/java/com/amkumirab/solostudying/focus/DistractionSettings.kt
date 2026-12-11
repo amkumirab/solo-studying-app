@@ -10,7 +10,24 @@ internal data class DistractionSettings(
     val enabled: Boolean,
     val selectedPackages: Set<String>,
     val showPopup: Boolean = false,
+    val delay: DistractionDelay = DistractionDelay.FiveSeconds,
+    val feedback: DistractionFeedback = DistractionFeedback.Default,
 )
+
+internal enum class DistractionFeedback(
+    val label: String,
+    val sound: Boolean = false,
+    val vibration: Boolean = false,
+) {
+    Default("Default", sound = true),
+    Silent("Silent"),
+    Sound("Sound", sound = true),
+    Vibration("Vibration", vibration = true),
+    SoundAndVibration("Sound and vibration", sound = true, vibration = true);
+
+    val notifyAlongsidePopup: Boolean
+        get() = this != Default && (sound || vibration)
+}
 
 internal data class SelectableDistractionApp(val packageName: String, val label: String)
 
@@ -23,11 +40,20 @@ internal class DistractionSettingsStore(context: Context) {
         enabled = preferences.getBoolean("enabled", false),
         selectedPackages = preferences.getStringSet("selected_apps", null)?.toSet().orEmpty(),
         showPopup = preferences.getBoolean("show_popup", false),
+        delay = DistractionDelay.entries.firstOrNull { it.name == preferences.getString("warning_delay", null) }
+            ?: DistractionDelay.FiveSeconds,
+        feedback = DistractionFeedback.entries.firstOrNull { it.name == preferences.getString("warning_feedback", null) }
+            ?: DistractionFeedback.Default,
     )
 
     fun setEnabled(enabled: Boolean) = preferences.edit { putBoolean("enabled", enabled) }
 
     fun setShowPopup(enabled: Boolean) = preferences.edit { putBoolean("show_popup", enabled) }
+
+    fun setDelay(delay: DistractionDelay) = preferences.edit { putString("warning_delay", delay.name) }
+
+    fun setFeedback(feedback: DistractionFeedback) =
+        preferences.edit { putString("warning_feedback", feedback.name) }
 
     fun setSelected(packageName: String, selected: Boolean) {
         val current = read().selectedPackages

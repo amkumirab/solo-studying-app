@@ -2,8 +2,10 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="solo_studying_distraction_alerts.xml" />
+        <exclude domain="sharedpref" path="solo_studying_distraction_history.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="solo_studying_distraction_alerts.xml" />
+        <exclude domain="sharedpref" path="solo_studying_distraction_history.xml" />
     </device-transfer>
 </data-extraction-rules>

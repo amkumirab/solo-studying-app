@@ -3,6 +3,7 @@ package com.amkumirab.solostudying.focus
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Process
 import androidx.core.content.edit
 
@@ -12,7 +13,14 @@ internal data class DistractionSettings(
     val showPopup: Boolean = false,
     val delay: DistractionDelay = DistractionDelay.FiveSeconds,
     val feedback: DistractionFeedback = DistractionFeedback.Default,
-)
+    val recordHistory: Boolean = false,
+    val recordingRevision: Long = 0L,
+) {
+    fun recordingWindow(historyRevision: Long): DistractionRecordingWindow? =
+        if (enabled && recordHistory) DistractionRecordingWindow(recordingRevision, historyRevision) else null
+}
+
+internal data class DistractionRecordingWindow(val settingsRevision: Long, val historyRevision: Long)
 
 internal enum class DistractionFeedback(
     val label: String,
@@ -44,9 +52,14 @@ internal class DistractionSettingsStore(context: Context) {
             ?: DistractionDelay.FiveSeconds,
         feedback = DistractionFeedback.entries.firstOrNull { it.name == preferences.getString("warning_feedback", null) }
             ?: DistractionFeedback.Default,
+        recordHistory = preferences.getBoolean("record_history", false),
+        recordingRevision = preferences.getLong(RECORDING_REVISION, 0L),
     )
 
-    fun setEnabled(enabled: Boolean) = preferences.edit { putBoolean("enabled", enabled) }
+    fun setEnabled(enabled: Boolean) = preferences.edit {
+        putBoolean("enabled", enabled)
+        if (enabled != preferences.getBoolean("enabled", false)) bumpRecordingRevision(this)
+    }
 
     fun setShowPopup(enabled: Boolean) = preferences.edit { putBoolean("show_popup", enabled) }
 
@@ -55,9 +68,26 @@ internal class DistractionSettingsStore(context: Context) {
     fun setFeedback(feedback: DistractionFeedback) =
         preferences.edit { putString("warning_feedback", feedback.name) }
 
+    fun setRecordHistory(enabled: Boolean) = preferences.edit {
+        putBoolean("record_history", enabled)
+        if (enabled != preferences.getBoolean("record_history", false)) bumpRecordingRevision(this)
+    }
+
     fun setSelected(packageName: String, selected: Boolean) {
         val current = read().selectedPackages
-        preferences.edit { putStringSet("selected_apps", if (selected) current + packageName else current - packageName) }
+        val updated = if (selected) current + packageName else current - packageName
+        if (updated != current) preferences.edit {
+            putStringSet("selected_apps", updated)
+            bumpRecordingRevision(this)
+        }
+    }
+
+    private fun bumpRecordingRevision(editor: SharedPreferences.Editor) {
+        editor.putLong(RECORDING_REVISION, preferences.getLong(RECORDING_REVISION, 0L) + 1L)
+    }
+
+    private companion object {
+        const val RECORDING_REVISION = "recording_revision"
     }
 }
 

@@ -2,6 +2,7 @@ package com.amkumirab.solostudying.focus
 
 import android.content.Context
 import androidx.core.content.edit
+import java.util.UUID
 import kotlin.math.min
 
 data class FocusSessionSnapshot(
@@ -78,6 +79,12 @@ class FocusSessionStore(context: Context) {
         }
     }
 
+    internal fun trackingId(): String? = preferences.getString(KEY_TRACKING_ID, null)
+
+    internal fun ensureTrackingId(): String = trackingId() ?: UUID.randomUUID().toString().also { id ->
+        preferences.edit { putString(KEY_TRACKING_ID, id) }
+    }
+
     fun requestFinish(): Boolean {
         if (read() == null) return false
         preferences.edit { putBoolean(KEY_FINISH_REQUESTED, true) }
@@ -116,6 +123,7 @@ class FocusSessionStore(context: Context) {
         private const val KEY_BOSS_TITLE = "session_boss_title"
         private const val KEY_SKILL_TITLE = "session_skill_title"
         private const val KEY_FINISH_REQUESTED = "session_finish_requested"
+        private const val KEY_TRACKING_ID = "session_tracking_id"
         private const val NO_ID = -1
     }
 }

@@ -10,8 +10,10 @@ import com.amkumirab.solostudying.data.entity.DailyQuestEntity
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
 import com.amkumirab.solostudying.domain.session.SessionEndState
+import com.amkumirab.solostudying.domain.session.DistractionTally
 import com.amkumirab.solostudying.domain.planner.*
 import java.time.LocalDate
+import java.time.ZoneId
 import com.amkumirab.solostudying.ui.viewmodel.BattleViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -73,6 +75,29 @@ class FocusSessionReliabilityTest {
         assertNull(FocusSessionStore(context).read())
     }
 
+    @Test fun `saving a stopped timer reports distractions without reducing credited study time`() = runBlocking {
+        var now = System.currentTimeMillis()
+        val viewModel = BattleViewModel(repository, context, store, clock = { now })
+        battleViewModel = viewModel
+        viewModel.selectAndStartFreeStudy(1)
+        waitForCondition { if (viewModel.isBattleActive && store.read() != null) true else null }
+        assertNull(store.trackingId())
+        val id = store.ensureTrackingId()
+        val history = DistractionHistoryStore(context)
+        history.record(id, history.revision(), mapOf("example.video" to DistractionTally(2, 8_000)))
+        assertEquals(id, FocusSessionStore(context).ensureTrackingId())
+
+        now += 20_000
+        viewModel.completeActiveBoss()
+        val summary = waitForCondition { viewModel.sessionSummary }
+        waitForCondition { if (!viewModel.isBattleActive) true else null }
+        assertEquals(20L, summary.durationSeconds)
+        assertEquals(DistractionTally(2, 8_000), summary.distractions?.total)
+        assertEquals(20L, repository.allSessions.first().single().durationSeconds)
+        assertEquals(DistractionTally(2, 8_000), history.report(LocalDate.now(), 7).total)
+        assertNull(store.trackingId())
+    }
+
     @Test fun `natural foreground expiry records one completion feedback event`() = runBlocking {
         var now = System.currentTimeMillis()
         val viewModel = BattleViewModel(repository, context, store, clock = { now })
@@ -83,6 +108,24 @@ class FocusSessionReliabilityTest {
         viewModel.syncFocusSessionTime()
         waitForCondition { if (!viewModel.isBattleActive) true else null }
         assertEquals(now, context.getSharedPreferences("solo_studying_timer_feedback", Context.MODE_PRIVATE).getLong("FOCUS", 0))
+    }
+
+    @Test fun `a timer saved after midnight reports distractions on the day it expired`() = runBlocking {
+        val day = LocalDate.of(2026, 12, 11)
+        var now = day.atTime(23, 58).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val viewModel = BattleViewModel(repository, context, store, clock = { now })
+        battleViewModel = viewModel
+        viewModel.selectAndStartFreeStudy(1)
+        waitForCondition { if (viewModel.isBattleActive && store.read() != null) true else null }
+        val history = DistractionHistoryStore(context)
+        history.record(store.ensureTrackingId(), history.revision(), mapOf("example.video" to DistractionTally(1, 8_000)))
+
+        now += 3 * 60_000
+        viewModel.syncFocusSessionTime()
+        val summary = waitForCondition { viewModel.sessionSummary }
+        assertEquals(SessionEndState.Completed, summary.endState)
+        assertEquals(DistractionTally(1, 8_000), history.report(day, 1).total)
+        assertEquals(DistractionTally(), history.report(day.plusDays(1), 1).total)
     }
 
     @Test fun `ending a foreground session early does not ring a completion alert`() = runBlocking {

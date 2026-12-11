@@ -22,10 +22,12 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 internal class DistractionMonitorService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val settings by lazy { DistractionSettingsStore(this) }
+    private val history by lazy { DistractionHistoryStore(this) }
     private val sessions by lazy { FocusSessionStore(this) }
     private val breaks by lazy { BreakSessionStore(this) }
     private val usage by lazy { DistractionUsageReader(this) }
@@ -63,30 +65,51 @@ internal class DistractionMonitorService : Service() {
 
     private suspend fun monitor() {
         var cursor = System.currentTimeMillis()
+        var elapsedCursor = SystemClock.elapsedRealtime()
         var foreground: String? = null
         var windowStartedAt: Long? = null
+        var previousRecordingWindow: DistractionRecordingWindow? = null
         var popupUntil = 0L
         val policy = DistractionAlertPolicy()
         while (scope.isActive) {
             val now = System.currentTimeMillis()
             val snapshot = sessions.read()
-            val selection = eligibleSelection(now, snapshot)
-            if (selection.isEmpty()) break
+            val before = eligibleSettings(now, snapshot) ?: break
+            val recordingWindow = if (before.recordHistory) before.recordingWindow(history.revision()) else null
+            // Never attribute any part of an interval before opt-in, an app selection change, or a clear.
+            val record = recordingWindow != null && recordingWindow == previousRecordingWindow
+            previousRecordingWindow = recordingWindow
             val window = checkNotNull(snapshot).runningWindowStart()
             val elapsed = SystemClock.elapsedRealtime()
             val previous = foreground
             var leftPrevious = false
             if ((windowStartedAt != null && windowStartedAt != window) || !screenAvailable() || now < cursor ||
-                now - cursor > MAX_EVENT_WINDOW_MILLIS
+                now - cursor > MAX_EVENT_WINDOW_MILLIS ||
+                abs((now - cursor) - (elapsed - elapsedCursor)) > MAX_CLOCK_DRIFT_MILLIS
             ) {
                 foreground = null
             } else {
-                val observation = usage.selectedForegroundApp(cursor, now, selection, foreground)
-                leftPrevious = observation.leftPrevious
-                foreground = observation.packageName
+                val trackingId = if (record) sessions.ensureTrackingId() else null
+                val observation = usage.selectedForegroundApp(
+                    cursor, now, before.selectedPackages, foreground, record = trackingId != null,
+                )
+                leftPrevious = observation?.leftPrevious == true
+                foreground = observation?.packageName
+                if (trackingId != null && recordingWindow != null && observation != null &&
+                    now > cursor && screenAvailable()
+                ) {
+                    val latest = sessions.read()
+                    val after = eligibleSettings(System.currentTimeMillis(), latest)
+                    if (latest?.runningWindowStart() == window && sessions.trackingId() == trackingId &&
+                        after?.recordingWindow(history.revision()) == recordingWindow
+                    ) {
+                        history.record(trackingId, recordingWindow.historyRevision, observation.totals)
+                    }
+                }
             }
             windowStartedAt = window
             cursor = now
+            elapsedCursor = elapsed
             if (leftPrevious) policy.observe(null, elapsed)
             policy.observe(foreground, elapsed)
             if (popupUntil != 0L && (foreground != previous || leftPrevious || !screenAvailable() ||
@@ -100,7 +123,7 @@ internal class DistractionMonitorService : Service() {
             val current = sessions.read()
             if (alert != null && screenAvailable() &&
                 current?.runningWindowStart() == window &&
-                alert in eligibleSelection(System.currentTimeMillis(), current)
+                eligibleSettings(System.currentTimeMillis(), current)?.selectedPackages?.contains(alert) == true
             ) {
                 val shown = preferences.showPopup && popup.show(
                     onReturn = { openStudySession(alert, window, MainActivity.ACTION_OPEN_FOCUS_SESSION) },
@@ -111,7 +134,7 @@ internal class DistractionMonitorService : Service() {
                     DistractionNotifications.warn(this, preferences.feedback)
                 if (shown || notified) policy.markAlerted(elapsed)
             }
-            delay(POLL_MILLIS)
+            delay(if (screenAvailable()) POLL_MILLIS else SCREEN_OFF_POLL_MILLIS)
         }
         endMonitoring()
     }
@@ -122,7 +145,8 @@ internal class DistractionMonitorService : Service() {
         val snapshot = sessions.read()
         val now = System.currentTimeMillis()
         if (!screenAvailable() || !settings.read().showPopup || !DistractionPopup.hasAccess(this) ||
-            snapshot?.runningWindowStart() != window || packageName !in eligibleSelection(now, snapshot)
+            snapshot?.runningWindowStart() != window ||
+            eligibleSettings(now, snapshot)?.selectedPackages?.contains(packageName) != true
         ) return
         try {
             startActivity(Intent(this, MainActivity::class.java).setAction(action).addFlags(
@@ -135,13 +159,13 @@ internal class DistractionMonitorService : Service() {
         }
     }
 
-    private fun eligibleSelection(now: Long, snapshot: FocusSessionSnapshot?): Set<String> {
+    private fun eligibleSettings(now: Long, snapshot: FocusSessionSnapshot?): DistractionSettings? {
         val current = settings.read()
         if (!current.enabled || current.selectedPackages.isEmpty() ||
             !isDistractionMonitorWindow(snapshot, now, breaks.readSession()?.let { it.endTimeMillis > now } == true) ||
             !hasDistractionUsageAccess(this) || !DistractionNotifications.canWarn(this, current.feedback)
-        ) return emptySet()
-        return current.selectedPackages
+        ) return null
+        return current
     }
 
     private fun endMonitoring() {
@@ -162,7 +186,9 @@ internal class DistractionMonitorService : Service() {
     companion object {
         const val ACTION_DISABLE = "com.amkumirab.solostudying.DISABLE_DISTRACTION_ALERTS"
         private const val POLL_MILLIS = 2_000L
+        private const val SCREEN_OFF_POLL_MILLIS = 6_000L
         private const val MAX_EVENT_WINDOW_MILLIS = 8_000L
+        private const val MAX_CLOCK_DRIFT_MILLIS = 1_000L
         private const val POPUP_DURATION_MILLIS = 25_000L
 
         fun startIfEligible(context: Context, snapshot: FocusSessionSnapshot?) {
@@ -178,6 +204,10 @@ internal class DistractionMonitorService : Service() {
             } catch (_: SecurityException) {
                 // A platform restriction must not interrupt the study timer.
             }
+        }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, DistractionMonitorService::class.java))
         }
     }
 }

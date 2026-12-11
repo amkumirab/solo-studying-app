@@ -43,4 +43,5 @@ data class SessionSummary(
     val currentStreak: Int,
     val streakMessage: String? = null,
     val skillUnlocked: Boolean = false,
+    val distractions: DistractionReport? = null,
 )

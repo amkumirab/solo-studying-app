@@ -36,6 +36,7 @@ class FocusSessionActionReceiver : BroadcastReceiver() {
                     nowMillis = nowMillis,
                 )
                 store.write(updated)
+                DistractionMonitorService.stop(context)
                 StrictFocusStore(context).setRequested(false)
                 focusShield.restorePreviousFilter()
                 FocusSessionNotifier.cancelCompletionAlarm(context)
@@ -65,6 +66,7 @@ class FocusSessionActionReceiver : BroadcastReceiver() {
                 val updated = reconcileFocusSession(saved, nowMillis)
                 store.write(updated)
                 if (updated.timeLeftSeconds <= 0L) {
+                    DistractionMonitorService.stop(context)
                     StrictFocusStore(context).setRequested(false)
                     focusShield.restorePreviousFilter()
                     focusShield.setSessionOverride(false)

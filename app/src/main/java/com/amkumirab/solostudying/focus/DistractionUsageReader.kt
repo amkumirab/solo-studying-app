@@ -10,8 +10,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-internal data class DistractionForeground(val packageName: String?, val leftPrevious: Boolean = false)
-
 internal class DistractionUsageReader(context: Context, private val io: CoroutineDispatcher = Dispatchers.IO) {
     private val manager = context.getSystemService(UsageStatsManager::class.java)
 
@@ -21,7 +19,8 @@ internal class DistractionUsageReader(context: Context, private val io: Coroutin
         endMillis: Long,
         selection: Set<String>,
         previous: String?,
-    ): DistractionForeground = withContext(io) {
+        record: Boolean = false,
+    ): DistractionForeground? = withContext(io) {
         if (startMillis >= endMillis) return@withContext DistractionForeground(previous)
         val events = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
@@ -33,22 +32,18 @@ internal class DistractionUsageReader(context: Context, private val io: Coroutin
             }
         } catch (_: SecurityException) {
             null
-        } ?: return@withContext DistractionForeground(null)
+        } ?: return@withContext null
 
-        var foreground = previous?.takeIf { it in selection }
-        var leftPrevious = false
+        val timeline = DistractionTimeline(startMillis, endMillis, previous, selection, record)
         val event = UsageEvents.Event()
         while (events.hasNextEvent()) {
             ensureActive()
             if (!events.getNextEvent(event)) break
             when (event.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> {
-                    if (previous != null && previous != event.packageName) leftPrevious = true
-                    foreground = event.packageName.takeIf { it in selection }
-                }
-                UsageEvents.Event.ACTIVITY_PAUSED -> if (event.packageName == foreground) foreground = null
+                UsageEvents.Event.ACTIVITY_RESUMED -> timeline.resume(event.packageName, event.timeStamp)
+                UsageEvents.Event.ACTIVITY_PAUSED -> timeline.pause(event.packageName, event.timeStamp)
             }
         }
-        DistractionForeground(foreground, leftPrevious)
+        timeline.finish()
     }
 }

@@ -18,6 +18,7 @@ import com.amkumirab.solostudying.domain.session.goalSessionSeconds
 import com.amkumirab.solostudying.domain.session.goalCompletedBySession
 import com.amkumirab.solostudying.domain.streak.calculateStreakProgress
 import com.amkumirab.solostudying.focus.DistractionMonitorService
+import com.amkumirab.solostudying.focus.DistractionHistoryStore
 import com.amkumirab.solostudying.focus.FocusSessionSnapshot
 import com.amkumirab.solostudying.focus.FocusSessionStore
 import com.amkumirab.solostudying.focus.FocusShieldManager
@@ -35,6 +36,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneId
 
 class BattleViewModel(
     private val repository: SoloStudyingRepository,
@@ -47,6 +50,7 @@ class BattleViewModel(
 ) : ViewModel() {
 
     private val applicationContext = context.applicationContext
+    private val distractionHistory by lazy { DistractionHistoryStore(applicationContext) }
 
     // --- Active Battle States ---
     var activeBoss by mutableStateOf<BossEntity?>(null)
@@ -160,6 +164,7 @@ class BattleViewModel(
         val snapshot = focusSessionStore.read() ?: return
         FocusSessionNotifier.show(applicationContext, snapshot)
         if (snapshot.isPaused) {
+            DistractionMonitorService.stop(applicationContext)
             FocusSessionNotifier.cancelCompletionAlarm(applicationContext)
         } else {
             FocusSessionNotifier.scheduleCompletion(applicationContext, snapshot)
@@ -167,7 +172,9 @@ class BattleViewModel(
     }
 
     private fun clearFocusSessionState() {
+        distractionHistory.discardActive()
         focusSessionStore.clear()
+        DistractionMonitorService.stop(applicationContext)
         FocusSessionNotifier.cancelActive(applicationContext)
         FocusSessionNotifier.cancelCompletionAlarm(applicationContext)
     }
@@ -1068,8 +1075,19 @@ class BattleViewModel(
     }
 
     private fun publishSessionSummary(summary: SessionSummary) {
-        sessionSummary = summary
-        onSessionFinished(summary)
+        val report = if (summary.endState == SessionEndState.ManualConquest) null else
+            focusSessionStore.trackingId()?.let {
+                val recordedAt = if (summary.endState == SessionEndState.Completed && lastTickTimeMillis > 0) {
+                    lastTickTimeMillis
+                } else {
+                    clock()
+                }
+                val day = Instant.ofEpochMilli(recordedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+                distractionHistory.finish(it, day)
+            }
+        val result = summary.copy(distractions = report)
+        sessionSummary = result
+        onSessionFinished(result)
     }
 
     fun clearNotifications() {

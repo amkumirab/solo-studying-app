@@ -27,11 +27,13 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,20 +70,25 @@ internal fun StudyInsightsSection(
     profile: UserProfileEntity,
     status: StatusViewModel,
 ) {
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
     val targets = remember(profile.scheduleWeekdayMinutes, profile.scheduleMinutesPerDay) {
         profile.scheduleWeekdayMinutes.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .takeIf { it.size == 7 }
             ?: List(7) { profile.scheduleMinutesPerDay }
     }
-    StudyInsightsCard { range ->
+    StudyInsightsCard(onOpenCalendar = { showCalendar = true }) { range ->
         val source = remember(status, range, targets) { status.studyInsights(range, targets) }
         key(source) { source.collectAsStateWithLifecycle(initialValue = null).value }
     }
+    if (showCalendar) StudyCalendarDialog(status, onClose = { showCalendar = false })
 }
 
 @Composable
-internal fun StudyInsightsCard(insightsForRange: @Composable (InsightRange) -> StudyInsights?) {
+internal fun StudyInsightsCard(
+    onOpenCalendar: (() -> Unit)? = null,
+    insightsForRange: @Composable (InsightRange) -> StudyInsights?,
+) {
     var selectedRange by remember { mutableStateOf(InsightRange.Last7Days) }
     val insights = insightsForRange(selectedRange)
 
@@ -114,6 +121,11 @@ internal fun StudyInsightsCard(insightsForRange: @Composable (InsightRange) -> S
                     color = TextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+        }
+        if (onOpenCalendar != null) {
+            TextButton(onClick = onOpenCalendar, modifier = Modifier.testTag("open_study_calendar")) {
+                Text("Study calendar")
             }
         }
         Spacer(Modifier.height(10.dp))

@@ -15,6 +15,7 @@ import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
 import com.amkumirab.solostudying.domain.insights.InsightRange
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.insights.StudyInsights
+import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import com.amkumirab.solostudying.domain.insights.calculateLifetimeStudyInsights
 import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
@@ -144,6 +145,16 @@ class StatusViewModel(
 
     internal fun refreshSessionPeriod() {
         sessionPeriod.value = SessionReadPeriod.current()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun studyCalendar(year: Int?) = sessionPeriod.flatMapLatest { period ->
+        repository.studyCalendar(year, period.today, period.zoneId)
+    }.flowOn(insightDispatcher)
+
+    internal fun studyCalendarSessions(period: StudyCalendarPeriod, day: LocalDate): Flow<List<StudySessionEntity>> {
+        val (start, end) = period.dayBounds(day)
+        return repository.sessionsBetween(start, end)
     }
 
     val reminderSettings: StateFlow<ReminderSettings> = reminderSettingsStore.settings

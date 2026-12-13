@@ -3,6 +3,7 @@ package com.amkumirab.solostudying.data.repository
 import androidx.room.withTransaction
 import com.amkumirab.solostudying.data.dao.SoloStudyingDao
 import com.amkumirab.solostudying.data.dao.insightGroupsQuery
+import com.amkumirab.solostudying.data.dao.studyCalendarQuery
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.session.SessionNotePolicy
@@ -13,10 +14,13 @@ import com.amkumirab.solostudying.domain.dungeon.isValid
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightHistory
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightPeriod
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
+import com.amkumirab.solostudying.domain.insights.StudyCalendar
+import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -52,6 +56,17 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     internal fun recentInsightGroups(period: RecentInsightPeriod) =
         dao.getRecentInsightGroups(insightGroupsQuery(period.starts)).distinctUntilChanged()
+
+    internal fun studyCalendar(year: Int?, today: LocalDate, zoneId: ZoneId): Flow<StudyCalendar> =
+        database.invalidationTracker.createFlow("study_sessions").map {
+            database.withTransaction {
+                val earliestYear = dao.getEarliestSessionTimestamp()
+                    ?.let { Instant.ofEpochMilli(it).atZone(zoneId).year.coerceIn(1, today.year) }
+                    ?: today.year
+                val period = StudyCalendarPeriod((year ?: today.year).coerceIn(earliestYear, today.year), today, zoneId)
+                StudyCalendar(period, earliestYear, dao.readStudyCalendar(studyCalendarQuery(period.queryBoundaries)))
+            }
+        }.distinctUntilChanged()
 
     internal fun lifetimeInsightHistory(todayMillis: Long, zoneId: ZoneId): Flow<LifetimeInsightHistory> =
         database.invalidationTracker.createFlow("study_sessions").map {

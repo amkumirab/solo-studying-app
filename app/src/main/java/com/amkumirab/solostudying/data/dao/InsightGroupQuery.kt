@@ -34,3 +34,24 @@ internal fun insightGroupsQuery(starts: List<Long>): RoomRawQuery {
         }
     }
 }
+
+internal fun studyCalendarQuery(starts: List<Long>): RoomRawQuery {
+    require(starts.size in 2..367)
+    val days = starts.zipWithNext()
+    val placeholders = days.joinToString(", ") { "(?, ?)" }
+    return RoomRawQuery(
+        """
+        WITH days(dayStart, dayEnd) AS (VALUES $placeholders)
+        SELECT d.dayStart, SUM(s.durationSeconds) AS studySeconds, COUNT(*) AS sessionCount
+        FROM days AS d
+        JOIN study_sessions AS s ON s.timestamp >= d.dayStart AND s.timestamp < d.dayEnd
+        GROUP BY d.dayStart
+        ORDER BY d.dayStart
+        """.trimIndent(),
+    ) { statement ->
+        days.forEachIndexed { index, (start, end) ->
+            statement.bindLong(index * 2 + 1, start)
+            statement.bindLong(index * 2 + 2, end)
+        }
+    }
+}

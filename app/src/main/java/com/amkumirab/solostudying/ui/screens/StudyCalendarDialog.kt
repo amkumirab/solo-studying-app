@@ -55,7 +55,7 @@ internal fun StudyCalendarDialog(status: StatusViewModel, onClose: () -> Unit) {
     var selectedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
     var retry by remember { mutableIntStateOf(0) }
     val source = remember(status, requestedYear, retry) { status.studyCalendar(requestedYear) }
-    val calendar = calendarResult(source)
+    val calendar = collectStudyReportResult(source)
 
     AlertDialog(
         onDismissRequest = onClose,
@@ -78,7 +78,7 @@ internal fun StudyCalendarDialog(status: StatusViewModel, onClose: () -> Unit) {
                     StudyCalendarContent(
                         calendar = loaded,
                         selectedDay = selected,
-                        sessions = calendarResult(days),
+                        sessions = collectStudyReportResult(days),
                         onSelectDay = { selectedEpochDay = it.toEpochDay() },
                         onSelectYear = {
                             selectedEpochDay = null
@@ -98,7 +98,7 @@ internal fun StudyCalendarDialog(status: StatusViewModel, onClose: () -> Unit) {
 }
 
 @Composable
-private fun <T> calendarResult(source: Flow<T>): Result<T>? {
+internal fun <T> collectStudyReportResult(source: Flow<T>): Result<T>? {
     val results = remember(source) { source.map { Result.success(it) }.catch { emit(Result.failure(it)) } }
     return key(results) { results.collectAsStateWithLifecycle(initialValue = null).value }
 }
@@ -122,7 +122,7 @@ internal fun StudyCalendarContent(
     ) {
         item("year") {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CalendarNavigationRow(
+                StudyPeriodNavigationRow(
                     label = year.toString(),
                     previousLabel = "Previous year",
                     nextLabel = "Next year",
@@ -130,7 +130,7 @@ internal fun StudyCalendarContent(
                     next = if (year < period.today.year) ({ onSelectYear(year + 1) }) else null,
                 )
                 val unit = if (calendar.activeDays == 1) "active day" else "active days"
-                Text("${calendarDuration(calendar.studySeconds)} studied · ${calendar.activeDays} $unit")
+                Text("${formatRecordedStudyDuration(calendar.studySeconds)} studied · ${calendar.activeDays} $unit")
             }
         }
         item("heatmap") {
@@ -139,7 +139,7 @@ internal fun StudyCalendarContent(
         item("day") {
             Column {
                 HorizontalDivider()
-                CalendarNavigationRow(
+                StudyPeriodNavigationRow(
                     label = selectedDay.format(dateFormatter),
                     previousLabel = "Previous day",
                     nextLabel = "Next day",
@@ -149,7 +149,7 @@ internal fun StudyCalendarContent(
                 val totals = calendar.day(selectedDay)
                 val count = totals?.sessionCount ?: 0
                 val unit = if (count == 1) "session" else "sessions"
-                Text("${calendarDuration(totals?.studySeconds ?: 0)} studied · $count $unit",
+                Text("${formatRecordedStudyDuration(totals?.studySeconds ?: 0)} studied · $count $unit",
                     modifier = Modifier.testTag("study_calendar_day_total"))
             }
         }
@@ -170,7 +170,7 @@ internal fun StudyCalendarContent(
 }
 
 @Composable
-private fun CalendarNavigationRow(
+internal fun StudyPeriodNavigationRow(
     label: String,
     previousLabel: String,
     nextLabel: String,
@@ -200,12 +200,12 @@ private fun CalendarSessionRow(session: StudySessionEntity, zoneId: ZoneId) {
     Column(Modifier.fillMaxWidth()) {
         Text(session.bossName?.takeIf { it.isNotBlank() } ?: if (session.isFreeStudy) "Free study" else "Study session",
             color = TextWhite, style = MaterialTheme.typography.bodyMedium)
-        Text("$time · ${calendarDuration(session.durationSeconds)}",
+        Text("$time · ${formatRecordedStudyDuration(session.durationSeconds)}",
             color = TextMuted, style = MaterialTheme.typography.bodySmall)
     }
 }
 
-internal fun calendarDuration(value: Long): String {
+internal fun formatRecordedStudyDuration(value: Long): String {
     val seconds = value.coerceAtLeast(0)
     val hours = seconds / 3_600
     val minutes = seconds / 60 % 60

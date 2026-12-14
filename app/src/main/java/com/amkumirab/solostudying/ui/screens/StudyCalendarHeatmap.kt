@@ -111,7 +111,7 @@ internal fun StudyCalendarHeatmap(
                                         .then(if (date == selectedDay) Modifier.border(2.dp, TextWhite, cellShape) else Modifier)
                                         .selectable(selected = date == selectedDay, role = Role.Button, onClick = { onSelectDay(date) })
                                         .testTag("study_calendar_day_$date")
-                                        .semantics { contentDescription = "${date.format(dateFormatter)}, ${calendarDuration(time)} studied" },
+                                        .semantics { contentDescription = "${date.format(dateFormatter)}, ${formatRecordedStudyDuration(time)} studied" },
                                 )
                             }
                         }

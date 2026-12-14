@@ -152,6 +152,11 @@ class StatusViewModel(
         repository.studyCalendar(year, period.today, period.zoneId)
     }.flowOn(insightDispatcher)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun weeklyStudyReport(week: LocalDate?) = sessionPeriod.flatMapLatest { period ->
+        repository.weeklyStudyReport(week, period.today, period.zoneId)
+    }.flowOn(insightDispatcher)
+
     internal fun studyCalendarSessions(period: StudyCalendarPeriod, day: LocalDate): Flow<List<StudySessionEntity>> {
         val (start, end) = period.dayBounds(day)
         return repository.sessionsBetween(start, end)

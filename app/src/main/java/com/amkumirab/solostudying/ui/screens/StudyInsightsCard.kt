@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -65,28 +66,38 @@ import com.amkumirab.solostudying.ui.theme.TextWhite
 import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
 import kotlin.math.roundToInt
 
+private enum class StudyInsightsDetail { Calendar, WeeklyReport }
+
 @Composable
 internal fun StudyInsightsSection(
     profile: UserProfileEntity,
     status: StatusViewModel,
 ) {
-    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    var detail by rememberSaveable { mutableStateOf<StudyInsightsDetail?>(null) }
     val targets = remember(profile.scheduleWeekdayMinutes, profile.scheduleMinutesPerDay) {
         profile.scheduleWeekdayMinutes.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .takeIf { it.size == 7 }
             ?: List(7) { profile.scheduleMinutesPerDay }
     }
-    StudyInsightsCard(onOpenCalendar = { showCalendar = true }) { range ->
+    StudyInsightsCard(
+        onOpenCalendar = { detail = StudyInsightsDetail.Calendar },
+        onOpenWeeklyReport = { detail = StudyInsightsDetail.WeeklyReport },
+    ) { range ->
         val source = remember(status, range, targets) { status.studyInsights(range, targets) }
         key(source) { source.collectAsStateWithLifecycle(initialValue = null).value }
     }
-    if (showCalendar) StudyCalendarDialog(status, onClose = { showCalendar = false })
+    when (detail) {
+        StudyInsightsDetail.Calendar -> StudyCalendarDialog(status, onClose = { detail = null })
+        StudyInsightsDetail.WeeklyReport -> WeeklyStudyReportDialog(status, onClose = { detail = null })
+        null -> Unit
+    }
 }
 
 @Composable
 internal fun StudyInsightsCard(
     onOpenCalendar: (() -> Unit)? = null,
+    onOpenWeeklyReport: (() -> Unit)? = null,
     insightsForRange: @Composable (InsightRange) -> StudyInsights?,
 ) {
     var selectedRange by remember { mutableStateOf(InsightRange.Last7Days) }
@@ -123,9 +134,18 @@ internal fun StudyInsightsCard(
                 )
             }
         }
-        if (onOpenCalendar != null) {
-            TextButton(onClick = onOpenCalendar, modifier = Modifier.testTag("open_study_calendar")) {
-                Text("Study calendar")
+        if (onOpenCalendar != null || onOpenWeeklyReport != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onOpenCalendar != null) {
+                    TextButton(onClick = onOpenCalendar, modifier = Modifier.testTag("open_study_calendar")) {
+                        Text("Study calendar")
+                    }
+                }
+                if (onOpenWeeklyReport != null) {
+                    TextButton(onClick = onOpenWeeklyReport, modifier = Modifier.testTag("open_weekly_study_report")) {
+                        Text("Weekly study report")
+                    }
+                }
             }
         }
         Spacer(Modifier.height(10.dp))

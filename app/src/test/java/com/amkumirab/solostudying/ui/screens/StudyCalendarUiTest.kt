@@ -14,7 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import com.amkumirab.solostudying.domain.insights.StudyCalendar
-import com.amkumirab.solostudying.domain.insights.StudyCalendarDayTotal
+import com.amkumirab.solostudying.domain.insights.StudyDayTotal
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import com.amkumirab.solostudying.ui.theme.SoloStudyingTheme
 import java.time.LocalDate
@@ -37,7 +37,7 @@ class StudyCalendarUiTest {
     private val studiedStart = period.dayBounds(studiedDay).first
 
     @Test fun `tapping a calendar day shows that day's exact totals and session`() {
-        val calendar = StudyCalendar(period, today.year, listOf(StudyCalendarDayTotal(studiedStart, 1_848, 1)))
+        val calendar = StudyCalendar(period, today.year, listOf(StudyDayTotal(studiedStart, 1_848, 1)))
         val session = StudySessionEntity(1, 2, "Algorithms", 1_848, 0, 0, studiedStart + 3_600_000, true)
         var selected by mutableStateOf(today)
         rule.setContent {

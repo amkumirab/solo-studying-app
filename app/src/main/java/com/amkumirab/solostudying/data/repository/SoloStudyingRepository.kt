@@ -3,7 +3,7 @@ package com.amkumirab.solostudying.data.repository
 import androidx.room.withTransaction
 import com.amkumirab.solostudying.data.dao.SoloStudyingDao
 import com.amkumirab.solostudying.data.dao.insightGroupsQuery
-import com.amkumirab.solostudying.data.dao.studyCalendarQuery
+import com.amkumirab.solostudying.data.dao.studyDayTotalsQuery
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.session.SessionNotePolicy
@@ -16,6 +16,8 @@ import com.amkumirab.solostudying.domain.insights.LifetimeInsightPeriod
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.insights.StudyCalendar
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
+import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
+import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -64,7 +66,17 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
                     ?.let { Instant.ofEpochMilli(it).atZone(zoneId).year.coerceIn(1, today.year) }
                     ?: today.year
                 val period = StudyCalendarPeriod((year ?: today.year).coerceIn(earliestYear, today.year), today, zoneId)
-                StudyCalendar(period, earliestYear, dao.readStudyCalendar(studyCalendarQuery(period.queryBoundaries)))
+                StudyCalendar(period, earliestYear, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
+            }
+        }.distinctUntilChanged()
+
+    internal fun weeklyStudyReport(week: LocalDate?, today: LocalDate, zoneId: ZoneId): Flow<WeeklyStudyReport> =
+        database.invalidationTracker.createFlow("study_sessions").map {
+            database.withTransaction {
+                val earliestDate = dao.getEarliestSessionTimestamp()
+                    ?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
+                val period = WeeklyStudyPeriod(week, today, earliestDate, zoneId)
+                WeeklyStudyReport(period, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
             }
         }.distinctUntilChanged()
 

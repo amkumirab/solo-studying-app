@@ -4,7 +4,7 @@ import androidx.paging.PagingSource
 import androidx.room.*
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.insights.InsightSessionGroup
-import com.amkumirab.solostudying.domain.insights.StudyCalendarDayTotal
+import com.amkumirab.solostudying.domain.insights.StudyDayTotal
 import kotlinx.coroutines.flow.Flow
 
 private const val VISIBLE_GOAL = """
@@ -167,7 +167,7 @@ interface SoloStudyingDao {
     suspend fun readInsightGroups(query: RoomRawQuery): List<InsightSessionGroup>
 
     @RawQuery
-    suspend fun readStudyCalendar(query: RoomRawQuery): List<StudyCalendarDayTotal>
+    suspend fun readStudyDayTotals(query: RoomRawQuery): List<StudyDayTotal>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: StudySessionEntity): Long

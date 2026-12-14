@@ -35,7 +35,7 @@ internal fun insightGroupsQuery(starts: List<Long>): RoomRawQuery {
     }
 }
 
-internal fun studyCalendarQuery(starts: List<Long>): RoomRawQuery {
+internal fun studyDayTotalsQuery(starts: List<Long>): RoomRawQuery {
     require(starts.size in 2..367)
     val days = starts.zipWithNext()
     val placeholders = days.joinToString(", ") { "(?, ?)" }

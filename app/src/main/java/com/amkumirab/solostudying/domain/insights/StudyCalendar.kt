@@ -4,7 +4,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-data class StudyCalendarDayTotal(val dayStart: Long, val studySeconds: Long, val sessionCount: Int)
+data class StudyDayTotal(val dayStart: Long, val studySeconds: Long, val sessionCount: Int)
 
 internal data class StudyCalendarPeriod(val year: Int, val today: LocalDate, val zoneId: ZoneId) {
     val firstDay: LocalDate = LocalDate.of(year, 1, 1)
@@ -38,7 +38,7 @@ internal data class StudyCalendarPeriod(val year: Int, val today: LocalDate, val
 internal data class StudyCalendar(
     val period: StudyCalendarPeriod,
     val earliestYear: Int,
-    private val totals: List<StudyCalendarDayTotal>,
+    private val totals: List<StudyDayTotal>,
 ) {
     private val totalsByDay = totals.associateBy {
         Instant.ofEpochMilli(it.dayStart).atZone(period.zoneId).toLocalDate()
@@ -46,7 +46,7 @@ internal data class StudyCalendar(
     val studySeconds: Long = totals.sumOf { it.studySeconds }
     val activeDays: Int = totals.count { it.studySeconds > 0 }
 
-    fun day(date: LocalDate): StudyCalendarDayTotal? = totalsByDay[date]
+    fun day(date: LocalDate): StudyDayTotal? = totalsByDay[date]
 }
 
 internal fun studyCalendarLevel(seconds: Long): Int = when {

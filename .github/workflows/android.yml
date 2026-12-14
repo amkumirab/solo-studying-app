@@ -28,6 +28,17 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_android_e2e.py -v
 
       - name: Run unit tests and lint
+        id: android_checks
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest lintDebug assembleDebug
+          ./gradlew testDebugUnitTest lintDebug assembleDebug --console=plain
+
+      - name: Upload unit test reports
+        if: failure() && steps.android_checks.outcome == 'failure'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: android-unit-test-reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn

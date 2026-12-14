@@ -4,6 +4,30 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
 }
 
+// Keep in sync with Robolectric's SDK versions when upgrading it or adding test SDKs.
+val robolectricSdkVersions = listOf(
+  "7.0.0_r1-robolectric-r1-i7", // API 24
+  "8.0.0_r4-robolectric-r1-i7", // API 26
+  "16-robolectric-13921718-i7", // API 36
+  "17-robolectric-15733970-i7", // API 37 (default when no test SDK is specified)
+)
+// Separate configurations prevent version conflict resolution from keeping only the newest SDK.
+val robolectricSdkJars = robolectricSdkVersions.map { version ->
+  configurations.detachedConfiguration(
+    dependencies.create("org.robolectric:android-all-instrumented:$version"),
+  ).apply { isTransitive = false }
+}
+// Keep SDK JARs outside the checkout: Robolectric 4.17's native loader mishandles URL-escaped paths.
+val robolectricSdkCacheRoot = file(
+  providers.gradleProperty("robolectricSdkCacheRoot").getOrElse(gradle.gradleUserHomeDir.absolutePath),
+)
+val robolectricSdkDirectory = robolectricSdkCacheRoot.resolve("solo-studying/robolectric-sdks")
+val prepareRobolectricSdks = tasks.register<Sync>("prepareRobolectricSdks") {
+  description = "Resolve Robolectric SDK JARs before starting Android unit tests."
+  from(robolectricSdkJars)
+  into(robolectricSdkDirectory)
+}
+
 android {
   namespace = "com.amkumirab.solostudying"
   compileSdk { version = release(37) }
@@ -45,8 +69,17 @@ android {
   testOptions {
     unitTests {
       isIncludeAndroidResources = true
-      // Robolectric 4.17 accesses SharedSecrets when simulating Android on JDK 17+.
-      all { it.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED") }
+      all { test ->
+        // Robolectric 4.17 accesses SharedSecrets when simulating Android on JDK 17+.
+        test.jvmArgs("--add-opens=java.base/jdk.internal.access=ALL-UNNAMED")
+        test.dependsOn(prepareRobolectricSdks)
+        test.inputs.dir(robolectricSdkDirectory).withPathSensitivity(PathSensitivity.RELATIVE)
+        test.systemProperty("robolectric.dependency.dir", robolectricSdkDirectory.absolutePath)
+        test.testLogging {
+          events("failed", "skipped")
+          exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+      }
     }
   }
 }

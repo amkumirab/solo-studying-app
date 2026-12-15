@@ -13,6 +13,8 @@ import com.amkumirab.solostudying.domain.dungeon.MAX_GOAL_MINUTES
 import com.amkumirab.solostudying.domain.dungeon.isValid
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightHistory
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightPeriod
+import com.amkumirab.solostudying.domain.insights.MonthlyStudyPeriod
+import com.amkumirab.solostudying.domain.insights.MonthlyStudyReport
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.insights.StudyCalendar
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 enum class RewardPurchaseStatus {
@@ -77,6 +80,16 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
                     ?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
                 val period = WeeklyStudyPeriod(week, today, earliestDate, zoneId)
                 WeeklyStudyReport(period, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
+            }
+        }.distinctUntilChanged()
+
+    internal fun monthlyStudyReport(month: YearMonth?, today: LocalDate, zoneId: ZoneId): Flow<MonthlyStudyReport> =
+        database.invalidationTracker.createFlow("study_sessions").map {
+            database.withTransaction {
+                val earliestDate = dao.getEarliestSessionTimestamp()
+                    ?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
+                val period = MonthlyStudyPeriod(month, today, earliestDate, zoneId)
+                MonthlyStudyReport(period, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
             }
         }.distinctUntilChanged()
 

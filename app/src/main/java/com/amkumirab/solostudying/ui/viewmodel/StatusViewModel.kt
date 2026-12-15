@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 internal data class MissedDayUpdate(
@@ -155,6 +156,11 @@ class StatusViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun weeklyStudyReport(week: LocalDate?) = sessionPeriod.flatMapLatest { period ->
         repository.weeklyStudyReport(week, period.today, period.zoneId)
+    }.flowOn(insightDispatcher)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun monthlyStudyReport(month: YearMonth?) = sessionPeriod.flatMapLatest { period ->
+        repository.monthlyStudyReport(month, period.today, period.zoneId)
     }.flowOn(insightDispatcher)
 
     internal fun studyCalendarSessions(period: StudyCalendarPeriod, day: LocalDate): Flow<List<StudySessionEntity>> {

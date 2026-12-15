@@ -66,7 +66,7 @@ import com.amkumirab.solostudying.ui.theme.TextWhite
 import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
 import kotlin.math.roundToInt
 
-private enum class StudyInsightsDetail { Calendar, WeeklyReport }
+private enum class StudyInsightsDetail { Calendar, Report }
 
 @Composable
 internal fun StudyInsightsSection(
@@ -82,14 +82,18 @@ internal fun StudyInsightsSection(
     }
     StudyInsightsCard(
         onOpenCalendar = { detail = StudyInsightsDetail.Calendar },
-        onOpenWeeklyReport = { detail = StudyInsightsDetail.WeeklyReport },
+        onOpenReport = { detail = StudyInsightsDetail.Report },
     ) { range ->
         val source = remember(status, range, targets) { status.studyInsights(range, targets) }
         key(source) { source.collectAsStateWithLifecycle(initialValue = null).value }
     }
     when (detail) {
         StudyInsightsDetail.Calendar -> StudyCalendarDialog(status, onClose = { detail = null })
-        StudyInsightsDetail.WeeklyReport -> WeeklyStudyReportDialog(status, onClose = { detail = null })
+        StudyInsightsDetail.Report -> StudyReportDialog(
+            loadWeek = status::weeklyStudyReport,
+            loadMonth = status::monthlyStudyReport,
+            onClose = { detail = null },
+        )
         null -> Unit
     }
 }
@@ -97,7 +101,7 @@ internal fun StudyInsightsSection(
 @Composable
 internal fun StudyInsightsCard(
     onOpenCalendar: (() -> Unit)? = null,
-    onOpenWeeklyReport: (() -> Unit)? = null,
+    onOpenReport: (() -> Unit)? = null,
     insightsForRange: @Composable (InsightRange) -> StudyInsights?,
 ) {
     var selectedRange by remember { mutableStateOf(InsightRange.Last7Days) }
@@ -134,16 +138,16 @@ internal fun StudyInsightsCard(
                 )
             }
         }
-        if (onOpenCalendar != null || onOpenWeeklyReport != null) {
+        if (onOpenCalendar != null || onOpenReport != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onOpenCalendar != null) {
                     TextButton(onClick = onOpenCalendar, modifier = Modifier.testTag("open_study_calendar")) {
                         Text("Study calendar")
                     }
                 }
-                if (onOpenWeeklyReport != null) {
-                    TextButton(onClick = onOpenWeeklyReport, modifier = Modifier.testTag("open_weekly_study_report")) {
-                        Text("Weekly study report")
+                if (onOpenReport != null) {
+                    TextButton(onClick = onOpenReport, modifier = Modifier.testTag("open_study_report")) {
+                        Text("Study report")
                     }
                 }
             }

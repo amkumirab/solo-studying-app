@@ -63,17 +63,17 @@ class WeeklyStudyReportUiTest {
     }
 
     @Test
-    fun `weekly report and calendar have distinct entry actions`() {
+    fun `study report and calendar have distinct entry actions`() {
         var action = ""
         rule.setContent {
             SoloStudyingTheme {
                 StudyInsightsCard(
                     onOpenCalendar = { action = "calendar" },
-                    onOpenWeeklyReport = { action = "report" },
+                    onOpenReport = { action = "report" },
                 ) { null }
             }
         }
-        rule.onNodeWithTag("open_weekly_study_report").performClick()
+        rule.onNodeWithTag("open_study_report").performClick()
         rule.runOnIdle { assertEquals("report", action) }
         rule.onNodeWithTag("open_study_calendar").performClick()
         rule.runOnIdle { assertEquals("calendar", action) }

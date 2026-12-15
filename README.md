@@ -94,9 +94,9 @@ In **Profile → Overview**, open **Study calendar** under **Study Insights** to
 review the year and select a day for its recorded time and sessions. See
 [the study calendar guide](docs/STUDY_CALENDAR.md).
 
-Open **Weekly study report** in the same section to review recorded time and
-active days by calendar week. The current week is compared with the same
-weekdays of the previous week. See [weekly study analytics](docs/WEEKLY_STUDY_ANALYTICS.md).
+Open **Study report** in the same section and choose **Week** or **Month** to
+review recorded time and active days. Both views compare matching calendar days
+from the previous period. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
 
 In **Study → Goals**, edit an estimate without losing time already studied.
 Use **Open Second Gate** on a completed goal to add extra study inside its card,

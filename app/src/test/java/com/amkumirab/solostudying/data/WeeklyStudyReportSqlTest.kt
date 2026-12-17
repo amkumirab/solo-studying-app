@@ -1,20 +1,35 @@
 package com.amkumirab.solostudying.data
 
 import android.content.Context
+import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import com.amkumirab.solostudying.data.repository.SoloStudyingRepository
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
+import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
+import com.amkumirab.solostudying.domain.planner.PlannerConfig
+import com.amkumirab.solostudying.domain.planner.PlannerCourse
+import com.amkumirab.solostudying.domain.planner.StudyBlock
+import com.amkumirab.solostudying.domain.planner.StudyDayAvailability
+import com.amkumirab.solostudying.domain.planner.StudyPlan
+import com.amkumirab.solostudying.domain.planner.StudyTimeWindow
+import com.amkumirab.solostudying.domain.planner.WeeklyAvailability
+import com.amkumirab.solostudying.planner.StudyPlannerStore
+import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,19 +59,82 @@ class WeeklyStudyReportSqlTest {
 
             withTimeout(10_000) {
                 val reports = Channel<WeeklyStudyReport>()
-                launch { repository.weeklyStudyReport(null, today, zone).take(2).collect { reports.send(it) } }
+                val schedule = WeeklyStudySchedule.from(listOf(StudyBlock(1, 1, monday, 20)))
+                launch { repository.weeklyStudyReport(null, today, zone, schedule).take(2).collect { reports.send(it) } }
                 val initial = reports.receive()
                 assertEquals(930L, initial.studySeconds)
                 assertEquals(120L, initial.priorStudySeconds)
                 assertEquals(priorMonday.minusWeeks(1), initial.period.earliestWeek)
+                assertEquals(1_200L, initial.plannedSeconds)
+                assertEquals(-270L, initial.planDifferenceSeconds)
 
                 dao.insertSession(session(start(monday.plusDays(1)), 210))
                 val updated = reports.receive()
                 assertEquals(1_140L, updated.studySeconds)
                 assertEquals(3, updated.activeDays)
+                assertEquals(1_200L, updated.plannedSeconds)
+                assertEquals(-60L, updated.planDifferenceSeconds)
             }
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun `past scheduled weeks are accessible without any recorded sessions`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, SoloStudyingDatabase::class.java).build()
+        try {
+            val sunday = LocalDate.of(2025, 3, 30)
+            val monday = sunday.minusDays(6)
+            val schedule = WeeklyStudySchedule.from(listOf(StudyBlock(1, 1, sunday, 45)))
+            val report = withTimeout(10_000) {
+                SoloStudyingRepository(db).weeklyStudyReport(monday, sunday.plusDays(8), zone, schedule).first()
+            }
+            assertEquals(monday, report.period.earliestWeek)
+            assertEquals(monday, report.period.weekStart)
+            assertEquals(7, report.days.size)
+            assertEquals(2_700L, report.days.last().plannedSeconds)
+            assertEquals(0L, report.studySeconds)
+            assertEquals(-2_700L, report.planDifferenceSeconds)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `report reads the accepted plan without counting breaks or changing study history`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteSharedPreferences(StudyPlannerStore.PREFERENCES_NAME)
+        val store = StudyPlannerStore(context)
+        val db = Room.inMemoryDatabaseBuilder(context, SoloStudyingDatabase::class.java).build()
+        val viewModel = StatusViewModel(SoloStudyingRepository(db), context)
+        try {
+            val date = LocalDate.of(2025, 3, 24)
+            val windows = WeeklyAvailability(List(7) { StudyDayAvailability(true, listOf(StudyTimeWindow(540, 660))) })
+            val plan = StudyPlan(
+                PlannerConfig(date, listOf(PlannerCourse(1, 120, date, 3, 0)), List(7) { 120 }, 60,
+                    studyWindows = windows, breakMinutes = 10),
+                listOf(StudyBlock(1, 1, date, 30, 540), StudyBlock(2, 1, date, 30, 580)),
+            )
+            assertTrue(store.write(plan))
+            val noon = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            db.soloStudyingDao().insertSession(session(noon, 2_400))
+
+            val planned = withTimeout(10_000) { viewModel.weeklyStudyReport(date).first() }
+            assertEquals(3_600L, planned.plannedSeconds)
+            assertEquals(2_400L, planned.studySeconds)
+            assertEquals(-1_200L, planned.planDifferenceSeconds)
+            assertEquals(plan, store.read().plan)
+
+            assertTrue(store.clear())
+            val unplanned = withTimeout(10_000) { viewModel.weeklyStudyReport(date).first() }
+            assertFalse(unplanned.hasPlanForWeek)
+            assertEquals(2_400L, unplanned.studySeconds)
+        } finally {
+            viewModel.viewModelScope.cancel()
+            db.close()
+            context.deleteSharedPreferences(StudyPlannerStore.PREFERENCES_NAME)
         }
     }
 

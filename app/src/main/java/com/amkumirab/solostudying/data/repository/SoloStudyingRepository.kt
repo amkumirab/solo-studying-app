@@ -20,6 +20,7 @@ import com.amkumirab.solostudying.domain.insights.StudyCalendar
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
+import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,13 +74,16 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
             }
         }.distinctUntilChanged()
 
-    internal fun weeklyStudyReport(week: LocalDate?, today: LocalDate, zoneId: ZoneId): Flow<WeeklyStudyReport> =
+    internal fun weeklyStudyReport(
+        week: LocalDate?, today: LocalDate, zoneId: ZoneId, schedule: WeeklyStudySchedule = WeeklyStudySchedule(),
+    ): Flow<WeeklyStudyReport> =
         database.invalidationTracker.createFlow("study_sessions").map {
             database.withTransaction {
-                val earliestDate = dao.getEarliestSessionTimestamp()
+                val firstStudyDate = dao.getEarliestSessionTimestamp()
                     ?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
+                val earliestDate = listOfNotNull(firstStudyDate, schedule.firstScheduledDate).minOrNull()
                 val period = WeeklyStudyPeriod(week, today, earliestDate, zoneId)
-                WeeklyStudyReport(period, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
+                WeeklyStudyReport(period, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)), schedule)
             }
         }.distinctUntilChanged()
 

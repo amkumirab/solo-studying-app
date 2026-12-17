@@ -16,6 +16,7 @@ import com.amkumirab.solostudying.domain.insights.InsightRange
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.insights.StudyInsights
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
+import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
 import com.amkumirab.solostudying.domain.insights.calculateLifetimeStudyInsights
 import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
@@ -23,6 +24,7 @@ import com.amkumirab.solostudying.notification.NotificationHelper
 import com.amkumirab.solostudying.notification.NotificationReceiver
 import com.amkumirab.solostudying.notification.ReminderSettings
 import com.amkumirab.solostudying.notification.ReminderSettingsStore
+import com.amkumirab.solostudying.planner.StudyPlannerStore
 import com.amkumirab.solostudying.sound.RpgSoundManager
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -38,6 +40,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
@@ -97,6 +100,7 @@ class StatusViewModel(
 
     private val applicationContext = context.applicationContext
     private val reminderSettingsStore = ReminderSettingsStore(applicationContext)
+    private val studyPlannerStore by lazy { StudyPlannerStore(applicationContext) }
 
     val userProfile: StateFlow<UserProfileEntity?> = repository.userProfile.stateIn(
         scope = viewModelScope,
@@ -155,7 +159,9 @@ class StatusViewModel(
 
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun weeklyStudyReport(week: LocalDate?) = sessionPeriod.flatMapLatest { period ->
-        repository.weeklyStudyReport(week, period.today, period.zoneId)
+        val savedPlan = withContext(Dispatchers.IO) { studyPlannerStore.read() }
+        val schedule = WeeklyStudySchedule.from(savedPlan.plan?.blocks.orEmpty(), readFailed = savedPlan.error != null)
+        repository.weeklyStudyReport(week, period.today, period.zoneId, schedule)
     }.flowOn(insightDispatcher)
 
     @OptIn(ExperimentalCoroutinesApi::class)

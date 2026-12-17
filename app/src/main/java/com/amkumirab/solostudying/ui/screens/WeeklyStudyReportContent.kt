@@ -10,8 +10,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
@@ -27,6 +32,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
+import java.util.Locale
 
 @Composable
 internal fun WeeklyStudyReportContent(
@@ -80,6 +86,8 @@ internal fun WeeklyStudyReportContent(
                 color = TextMuted, style = MaterialTheme.typography.bodySmall)
         }
         HorizontalDivider()
+        WeeklyPlanComparisonContent(report, locale)
+        HorizontalDivider()
         Text("Daily breakdown", color = TextWhite, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() })
         StudyReportDayRow("Day", "Selected", "Previous", header = true)
@@ -90,6 +98,48 @@ internal fun WeeklyStudyReportContent(
                 previous = formatRecordedStudyDuration(day.priorStudySeconds),
                 modifier = Modifier.testTag("weekly_study_day_${day.date}"),
             )
+        }
+    }
+}
+
+@Composable
+private fun WeeklyPlanComparisonContent(report: WeeklyStudyReport, locale: Locale) {
+    var showDays by rememberSaveable(report.period.weekStart.toEpochDay()) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Planned vs. recorded", color = TextWhite, style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.semantics { heading() })
+        when {
+            report.planReadFailed -> Text("The saved plan could not be read.", color = TextMuted)
+            !report.hasPlanForWeek -> Text("No saved plan for this week.", color = TextMuted)
+            else -> {
+                val throughToday = report.period.throughDay < report.period.weekStart.plusDays(6)
+                Text(if (throughToday) "Through today · focus time only" else "Focus time only",
+                    color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                Text("Planned: ${formatRecordedStudyDuration(report.plannedSeconds)}", color = TextWhite)
+                Text("Recorded: ${formatRecordedStudyDuration(report.studySeconds)}", color = TextWhite)
+                val difference = report.planDifferenceSeconds
+                val summary = when {
+                    report.plannedSeconds == 0L -> "No focus sessions scheduled through today."
+                    difference > 0L -> "${formatRecordedStudyDuration(difference)} above plan"
+                    difference < 0L -> "${formatRecordedStudyDuration(-difference)} below plan"
+                    else -> "Recorded time matches the plan"
+                }
+                Text(summary, color = TextWhite, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { showDays = !showDays }) {
+                    Text(if (showDays) "Hide daily plan" else "Show daily plan")
+                }
+                if (showDays) {
+                    StudyReportDayRow("Day", "Planned", "Recorded", header = true)
+                    report.days.forEach { day ->
+                        StudyReportDayRow(
+                            day = day.date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale),
+                            selected = formatRecordedStudyDuration(day.plannedSeconds),
+                            previous = formatRecordedStudyDuration(day.studySeconds),
+                            modifier = Modifier.testTag("weekly_plan_day_${day.date}"),
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -10,9 +10,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.amkumirab.solostudying.domain.insights.StudyDayTotal
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
+import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
+import com.amkumirab.solostudying.domain.planner.StudyBlock
 import com.amkumirab.solostudying.ui.theme.SoloStudyingTheme
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -38,9 +41,43 @@ class WeeklyStudyReportUiTest {
         rule.onNodeWithTag("weekly_study_selected_total").assertTextEquals("20m · 1 active day")
         rule.onNodeWithTag("weekly_study_previous_total").assertTextEquals("40m · 1 active day")
         rule.onNodeWithText("20m less than the previous week").assertExists()
+        rule.onNodeWithText("No saved plan for this week.").assertExists()
+        rule.onNodeWithText("Show daily plan").assertDoesNotExist()
         rule.onNodeWithTag("weekly_study_day_$today").assertExists()
         rule.onNodeWithTag("weekly_study_day_${today.plusDays(1)}").assertDoesNotExist()
         rule.onNodeWithContentDescription("Next week").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `weekly plan compares elapsed dates and can expand the daily breakdown`() {
+        val period = WeeklyStudyPeriod(null, today, today.minusWeeks(1), ZoneOffset.UTC)
+        val schedule = WeeklyStudySchedule.from(listOf(
+            StudyBlock(1, 1, today, 30),
+            StudyBlock(2, 1, today.plusDays(1), 60),
+        ))
+        val report = WeeklyStudyReport(period, listOf(total(today, 1_200)), schedule)
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+
+        rule.onNodeWithText("Planned: 30m").assertExists()
+        rule.onNodeWithText("Recorded: 20m").assertExists()
+        rule.onNodeWithText("10m below plan").assertExists()
+        rule.onNodeWithTag("weekly_plan_day_$today").assertDoesNotExist()
+        rule.onNodeWithText("Show daily plan").performScrollTo().performClick()
+        rule.onNodeWithTag("weekly_plan_day_$today").assertExists()
+        rule.onNodeWithTag("weekly_plan_day_${today.plusDays(1)}").assertDoesNotExist()
+        rule.onNodeWithText("Hide daily plan").performScrollTo().performClick()
+        rule.onNodeWithTag("weekly_plan_day_$today").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a later session this week does not imply the user is ahead of plan`() {
+        val period = WeeklyStudyPeriod(null, today, null, ZoneOffset.UTC)
+        val schedule = WeeklyStudySchedule.from(listOf(StudyBlock(1, 1, today.plusDays(1), 30)))
+        val report = WeeklyStudyReport(period, listOf(total(today, 600)), schedule)
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+
+        rule.onNodeWithText("No focus sessions scheduled through today.").assertExists()
+        rule.onNodeWithText("10m above plan").assertDoesNotExist()
     }
 
     @Test

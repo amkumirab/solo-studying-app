@@ -88,6 +88,8 @@ internal fun WeeklyStudyReportContent(
         HorizontalDivider()
         WeeklyPlanComparisonContent(report, locale)
         HorizontalDivider()
+        WeeklyDistractionContent(report.distractions)
+        HorizontalDivider()
         Text("Daily breakdown", color = TextWhite, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() })
         StudyReportDayRow("Day", "Selected", "Previous", header = true)

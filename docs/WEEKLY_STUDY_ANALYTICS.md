@@ -21,6 +21,15 @@ If the saved plan has no sessions in the selected week, there is no baseline
 to compare against. Replacing or removing a plan does not preserve a historical
 copy of that plan in the report.
 
+**Distraction activity:** The Week tab also shows detected visits to selected
+apps and estimated time spent in them during finished, monitored sessions.
+The totals show how many days had observations. The change is calculated only
+on matching weekdays with data in both periods; days without observations are
+never treated as zero. Older releases did not save zero-visit days, so those
+days may be missing from existing history. Estimates are kept on this device,
+within the 90-day history window. They do not measure concentration or change
+study time, rewards, or timer behavior.
+
 **Month:** The selected calendar month shows its full recorded total through
 today or its last day, whichever comes first. The comparison uses only dates
 present in both ranges. For example, December 1–15 compares with November

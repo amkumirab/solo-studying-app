@@ -3,6 +3,7 @@ package com.amkumirab.solostudying.ui.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -15,7 +16,9 @@ import com.amkumirab.solostudying.domain.insights.StudyDayTotal
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
 import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
+import com.amkumirab.solostudying.domain.insights.weeklyDistractionReport
 import com.amkumirab.solostudying.domain.planner.StudyBlock
+import com.amkumirab.solostudying.domain.session.DistractionTally
 import com.amkumirab.solostudying.ui.theme.SoloStudyingTheme
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -42,10 +45,42 @@ class WeeklyStudyReportUiTest {
         rule.onNodeWithTag("weekly_study_previous_total").assertTextEquals("40m · 1 active day")
         rule.onNodeWithText("20m less than the previous week").assertExists()
         rule.onNodeWithText("No saved plan for this week.").assertExists()
+        rule.onNodeWithText("No monitored sessions in either period.").assertExists()
         rule.onNodeWithText("Show daily plan").assertDoesNotExist()
         rule.onNodeWithTag("weekly_study_day_$today").assertExists()
         rule.onNodeWithTag("weekly_study_day_${today.plusDays(1)}").assertDoesNotExist()
         rule.onNodeWithContentDescription("Next week").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `weekly distraction report shows recorded totals and deltas for matched weekdays`() {
+        val period = WeeklyStudyPeriod(null, today, today.minusWeeks(1), ZoneOffset.UTC)
+        val totals = mapOf(
+            today to DistractionTally(1, 120_000),
+            today.minusWeeks(1) to DistractionTally(3, 300_000),
+            today.minusDays(1) to DistractionTally(2, 60_000),
+        )
+        val report = WeeklyStudyReport(period, emptyList(), distractions = weeklyDistractionReport(period, totals::get))
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+
+        rule.onNodeWithText("Distraction activity").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Selected week: 3 detected visits · 3m estimated · 2 days with data").assertExists()
+        rule.onNodeWithText("Previous week: 3 detected visits · 5m estimated · 1 day with data").assertExists()
+        rule.onNodeWithText("Compared on 1 matching weekday").assertExists()
+        rule.onNodeWithText("2 fewer detected visits").assertExists()
+        rule.onNodeWithText("3m less estimated time").assertExists()
+    }
+
+    @Test
+    fun `weekly distraction report distinguishes observed zero and unavailable history`() {
+        val period = WeeklyStudyPeriod(null, today, today.minusWeeks(1), ZoneOffset.UTC)
+        val distractions = weeklyDistractionReport(period, mapOf(today to DistractionTally())::get)
+        val report = WeeklyStudyReport(period, emptyList(), distractions = distractions)
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+
+        rule.onNodeWithText("Selected week: 0 detected visits · 0s estimated · 1 day with data").assertExists()
+        rule.onNodeWithText("Previous week: no monitored sessions").assertExists()
+        rule.onNodeWithText("Not enough data on matching weekdays to compare.").assertExists()
     }
 
     @Test

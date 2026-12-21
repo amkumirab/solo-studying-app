@@ -1,10 +1,17 @@
 package com.amkumirab.solostudying.focus
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.amkumirab.solostudying.domain.insights.WeeklyDistractionReport
+import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
+import com.amkumirab.solostudying.domain.insights.weeklyDistractionReport
 import com.amkumirab.solostudying.domain.session.DistractionReport
 import com.amkumirab.solostudying.domain.session.DistractionTally
 import java.time.LocalDate
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -15,7 +22,7 @@ internal class DistractionHistoryStore(context: Context) {
         "solo_studying_distraction_history", Context.MODE_PRIVATE,
     )
 
-    fun revision(): Long = preferences.getLong("clear_revision", 0L)
+    fun revision(): Long = preferences.getLong(CLEAR_REVISION, 0L)
 
     fun record(sessionId: String, revision: Long, sample: Map<String, DistractionTally>) {
         if (revision != revision()) return
@@ -37,7 +44,8 @@ internal class DistractionHistoryStore(context: Context) {
             remove("active_session")
             remove("active_totals")
             expired.forEach { remove(it) }
-            if (active.isNotEmpty()) putString(dayKey, encode(merge(load(dayKey), active)))
+            // An empty saved day still means that at least one observation was recorded.
+            putString(dayKey, encode(merge(load(dayKey), active)))
         }
         return DistractionReport(active)
     }
@@ -57,6 +65,26 @@ internal class DistractionHistoryStore(context: Context) {
         return DistractionReport(totals)
     }
 
+    fun weeklyReport(period: WeeklyStudyPeriod, today: LocalDate): WeeklyDistractionReport {
+        val savedDays = preferences.all
+        val firstRetainedDay = today.minusDays(RETENTION_DAYS - 1L)
+        return weeklyDistractionReport(period) { date ->
+            if (date < firstRetainedDay || date > today) null
+            else (savedDays[DAY_PREFIX + date.toEpochDay()] as? String)?.let(::decode)?.let {
+                DistractionReport(it).total
+            }
+        }
+    }
+
+    fun observeSavedDays() = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == null || key == CLEAR_REVISION || key.startsWith(DAY_PREFIX)) trySend(Unit)
+        }
+        preferences.registerOnSharedPreferenceChangeListener(listener)
+        trySend(Unit)
+        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.conflate()
+
     fun hasData(today: LocalDate): Boolean {
         prune(today)
         return preferences.all.keys.any { it.startsWith(DAY_PREFIX) } || load("active_totals").isNotEmpty()
@@ -66,7 +94,7 @@ internal class DistractionHistoryStore(context: Context) {
         val next = revision() + 1
         preferences.edit {
             clear()
-            putLong("clear_revision", next)
+            putLong(CLEAR_REVISION, next)
         }
     }
 
@@ -82,19 +110,21 @@ internal class DistractionHistoryStore(context: Context) {
         if (expired.isNotEmpty()) preferences.edit { expired.forEach { remove(it) } }
     }
 
-    private fun load(key: String): Map<String, DistractionTally> {
-        val text = preferences.getString(key, null) ?: return emptyMap()
+    private fun load(key: String): Map<String, DistractionTally> =
+        preferences.getString(key, null)?.let(::decode).orEmpty()
+
+    private fun decode(text: String): Map<String, DistractionTally>? {
         val json = try {
             JSONObject(text)
         } catch (_: JSONException) {
-            return emptyMap()
+            return null
         }
         return buildMap {
             json.keys().forEach { packageName ->
                 val value = json.optJSONArray(packageName) ?: return@forEach
                 put(packageName, DistractionTally(value.optInt(0).coerceAtLeast(0), value.optLong(1).coerceAtLeast(0)))
             }
-        }
+        }.takeUnless { json.length() > 0 && it.isEmpty() }
     }
 
     private fun encode(totals: Map<String, DistractionTally>): String =
@@ -114,5 +144,6 @@ internal class DistractionHistoryStore(context: Context) {
     companion object {
         const val RETENTION_DAYS = 90
         private const val DAY_PREFIX = "day_"
+        private const val CLEAR_REVISION = "clear_revision"
     }
 }

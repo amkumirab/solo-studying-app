@@ -2,8 +2,12 @@ package com.amkumirab.solostudying.focus
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.amkumirab.solostudying.domain.insights.DistractionPeriodTotal
+import com.amkumirab.solostudying.domain.insights.MatchedDistractionChange
+import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.session.DistractionTally
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -79,7 +83,7 @@ class DistractionHistoryStoreTest {
         assertFalse(store.hasData(day))
     }
 
-    @Test fun `new sessions never inherit unfinished statistics and expired days are removed`() {
+    @Test fun `new sessions do not inherit abandoned statistics and observed zero days survive recreation`() {
         val store = DistractionHistoryStore(context)
         val revision = store.revision()
         store.record("expired", revision, mapOf("a" to DistractionTally(5, 500)))
@@ -87,6 +91,36 @@ class DistractionHistoryStoreTest {
         store.record("abandoned", revision, mapOf("a" to DistractionTally(2, 200)))
         store.record("new", revision, emptyMap())
         assertEquals(DistractionTally(), store.finish("new", day)?.total)
+        assertEquals(DistractionTally(), store.report(day, 90).total)
+        val period = WeeklyStudyPeriod(null, day, day.minusDays(90), ZoneOffset.UTC)
+        assertEquals(DistractionPeriodTotal(DistractionTally(), 1), DistractionHistoryStore(context).weeklyReport(period, day).selected)
+    }
+
+    @Test fun `weekly history reads saved legacy totals and excludes active sessions`() {
+        val store = DistractionHistoryStore(context)
+        val prefs = context.getSharedPreferences("solo_studying_distraction_history", Context.MODE_PRIVATE)
+        val prior = day.minusWeeks(1)
+        prefs.edit().putString("day_${prior.toEpochDay()}", """{"video":[3,1500]}""")
+            .putString("day_${day.minusDays(1).toEpochDay()}", """{"bad":null}""").apply()
+        val revision = store.revision()
+        store.record("done", revision, emptyMap())
+        store.finish("done", day)
+        store.record("in progress", revision, mapOf("stream" to DistractionTally(8, 2_500)))
+        val period = WeeklyStudyPeriod(null, day, prior, ZoneOffset.UTC)
+        val report = store.weeklyReport(period, day)
+
+        assertEquals(DistractionPeriodTotal(DistractionTally(), 1), report.selected)
+        assertEquals(DistractionPeriodTotal(DistractionTally(3, 1_500), 1), report.previous)
+        assertEquals(MatchedDistractionChange(1, -3, -1_500), report.change)
+    }
+
+    @Test fun `an older selected week cannot recover expired dates`() {
+        val store = DistractionHistoryStore(context)
+        val expired = day.minusDays(90)
+        store.record("expired", store.revision(), mapOf("video" to DistractionTally(5, 500)))
+        store.finish("expired", expired)
+        val period = WeeklyStudyPeriod(expired, day, expired, ZoneOffset.UTC)
+        assertNull(store.weeklyReport(period, day).selected)
         assertFalse(store.hasData(day))
     }
 }

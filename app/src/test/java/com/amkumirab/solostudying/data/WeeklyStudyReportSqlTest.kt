@@ -16,6 +16,8 @@ import com.amkumirab.solostudying.domain.planner.StudyDayAvailability
 import com.amkumirab.solostudying.domain.planner.StudyPlan
 import com.amkumirab.solostudying.domain.planner.StudyTimeWindow
 import com.amkumirab.solostudying.domain.planner.WeeklyAvailability
+import com.amkumirab.solostudying.domain.session.DistractionTally
+import com.amkumirab.solostudying.focus.DistractionHistoryStore
 import com.amkumirab.solostudying.planner.StudyPlannerStore
 import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
 import java.time.LocalDate
@@ -139,6 +141,39 @@ class WeeklyStudyReportSqlTest {
     }
 
     private fun start(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+
+    @Test
+    fun `weekly report refreshes when a monitored session is saved or history is cleared`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val history = DistractionHistoryStore(context)
+        history.clear()
+        val db = Room.inMemoryDatabaseBuilder(context, SoloStudyingDatabase::class.java).build()
+        val viewModel = StatusViewModel(SoloStudyingRepository(db), context)
+        try {
+            val date = LocalDate.now()
+            val noon = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            db.soloStudyingDao().insertSession(session(noon, 600))
+            val savedTally = DistractionTally(2, 45_000)
+            history.record("session", history.revision(), mapOf("video" to savedTally))
+            withTimeout(10_000) {
+                val reports = Channel<WeeklyStudyReport>()
+                launch { viewModel.weeklyStudyReport(null).take(3).collect { reports.send(it) } }
+                assertEquals(null, reports.receive().distractions.selected)
+
+                history.finish("session", date)
+                assertEquals(savedTally, reports.receive().distractions.selected?.tally)
+
+                history.clear()
+                val cleared = reports.receive()
+                assertEquals(null, cleared.distractions.selected)
+                assertEquals(600L, cleared.studySeconds)
+            }
+        } finally {
+            viewModel.viewModelScope.cancel()
+            db.close()
+            history.clear()
+        }
+    }
 
     private fun session(time: Long, seconds: Long) = StudySessionEntity(
         bossId = null, bossName = "Algorithms", durationSeconds = seconds, timestamp = time,

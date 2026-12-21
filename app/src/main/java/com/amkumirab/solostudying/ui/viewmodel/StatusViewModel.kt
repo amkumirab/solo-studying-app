@@ -20,6 +20,7 @@ import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
 import com.amkumirab.solostudying.domain.insights.calculateLifetimeStudyInsights
 import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
+import com.amkumirab.solostudying.focus.DistractionHistoryStore
 import com.amkumirab.solostudying.notification.NotificationHelper
 import com.amkumirab.solostudying.notification.NotificationReceiver
 import com.amkumirab.solostudying.notification.ReminderSettings
@@ -33,6 +34,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -101,6 +103,7 @@ class StatusViewModel(
     private val applicationContext = context.applicationContext
     private val reminderSettingsStore = ReminderSettingsStore(applicationContext)
     private val studyPlannerStore by lazy { StudyPlannerStore(applicationContext) }
+    private val distractionHistory by lazy { DistractionHistoryStore(applicationContext) }
 
     val userProfile: StateFlow<UserProfileEntity?> = repository.userProfile.stateIn(
         scope = viewModelScope,
@@ -162,7 +165,10 @@ class StatusViewModel(
         val savedPlan = withContext(Dispatchers.IO) { studyPlannerStore.read() }
         val schedule = WeeklyStudySchedule.from(savedPlan.plan?.blocks.orEmpty(), readFailed = savedPlan.error != null)
         repository.weeklyStudyReport(week, period.today, period.zoneId, schedule)
-    }.flowOn(insightDispatcher)
+            .combine(distractionHistory.observeSavedDays()) { report, _ ->
+                report.copy(distractions = distractionHistory.weeklyReport(report.period, period.today))
+            }
+    }.distinctUntilChanged().flowOn(insightDispatcher)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun monthlyStudyReport(month: YearMonth?) = sessionPeriod.flatMapLatest { period ->

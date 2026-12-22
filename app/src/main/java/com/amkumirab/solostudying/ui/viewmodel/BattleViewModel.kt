@@ -532,8 +532,9 @@ class BattleViewModel(
                 var skillMastered = false
                 var pendingSummary: SessionSummary? = null
 
-                repository.runInTransaction {
+                val saved = repository.runInTransaction {
                     if (!completedFreeStudy && boss != null) {
+                        if (!boss.isCompleted && getBossById(boss.id)?.isCompleted == true) return@runInTransaction false
                         val updatedBossSeconds = initialBossTimeSpent + finalDuration
                         updateBossProgress(
                             boss.copy(
@@ -625,6 +626,11 @@ class BattleViewModel(
                     if (dailyQuestId != null && completedFullTarget) {
                         completeDailyQuest(dailyQuestId, clock())
                     }
+                    true
+                }
+                if (!saved) {
+                    resetActiveSession()
+                    return@launch
                 }
 
                 if (skillMastered) {
@@ -759,6 +765,7 @@ class BattleViewModel(
                     )
                 }
             } else if (boss != null) {
+                if (!boss.isCompleted && getBossById(boss.id)?.isCompleted == true) return@runInTransaction
                 updateBossProgress(
                     boss.copy(timeSpentSeconds = initialBossTimeSpent + finalSpent),
                 )
@@ -1012,11 +1019,15 @@ class BattleViewModel(
                 val currentBoss = getBossById(boss.id) ?: return@runInTransaction false
                 if (currentBoss.isCompleted || currentBoss.secondGateOfId != null) return@runInTransaction false
                 val baseReward = SessionRewardCalculator.manualBoss(currentBoss.difficulty)
-                val durationSeconds = currentBoss.requiredMinutes * 60L
+                val targetSeconds = currentBoss.requiredMinutes * 60L
+                // Boss checkpoints may include time from a timer that has not been saved as a session.
+                val recordedSeconds = getRecordedBossStudySeconds(currentBoss.id).coerceAtLeast(0L)
+                val durationSeconds = (targetSeconds - recordedSeconds).coerceAtLeast(0L)
+                val completedProgress = maxOf(targetSeconds, currentBoss.timeSpentSeconds)
                 updateBossProgress(
                     currentBoss.copy(
                         isCompleted = true,
-                        timeSpentSeconds = durationSeconds,
+                        timeSpentSeconds = completedProgress,
                     ),
                 )
                 val result = updateProfileCompletingSession(
@@ -1048,8 +1059,8 @@ class BattleViewModel(
                     bossProgress = ProgressSummary(
                         name = currentBoss.name,
                         beforeSeconds = currentBoss.timeSpentSeconds,
-                        afterSeconds = durationSeconds,
-                        targetSeconds = durationSeconds,
+                        afterSeconds = completedProgress,
+                        targetSeconds = targetSeconds,
                     ),
                     previousLevel = result.previousLevel,
                     currentLevel = result.currentLevel,

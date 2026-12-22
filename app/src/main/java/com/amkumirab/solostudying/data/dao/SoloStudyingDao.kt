@@ -53,7 +53,10 @@ interface SoloStudyingDao {
     """)
     suspend fun restoreBoss(id: Int): Int
 
-    @Query("UPDATE bosses SET timeSpentSeconds = :seconds, isCompleted = :completed WHERE id = :id")
+    @Query("""
+        UPDATE bosses SET timeSpentSeconds = :seconds, isCompleted = :completed
+        WHERE id = :id AND (isCompleted = 0 OR :completed = 1)
+    """)
     suspend fun updateBossProgress(id: Int, seconds: Long, completed: Boolean)
 
     // --- Boss study steps ---
@@ -149,6 +152,9 @@ interface SoloStudyingDao {
 
     @Query("SELECT * FROM study_sessions WHERE timestamp >= :startMillis ORDER BY timestamp DESC, id ASC")
     fun getSessionsSince(startMillis: Long): Flow<List<StudySessionEntity>>
+
+    @Query("SELECT COALESCE(SUM(durationSeconds), 0) FROM study_sessions WHERE bossId = :bossId")
+    suspend fun getRecordedBossStudySeconds(bossId: Int): Long
 
     @Query("""
         SELECT COALESCE(SUM(CASE WHEN timestamp >= :todayStart THEN durationSeconds ELSE 0 END), 0) AS todaySeconds,

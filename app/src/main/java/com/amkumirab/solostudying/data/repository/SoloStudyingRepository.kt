@@ -341,6 +341,9 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
         return dao.insertSession(session)
     }
 
+    internal suspend fun getRecordedBossStudySeconds(bossId: Int): Long =
+        dao.getRecordedBossStudySeconds(bossId)
+
     suspend fun updateSessionNote(sessionId: Long, note: String): Boolean {
         if (sessionId <= 0L) return false
         return dao.updateSessionNote(

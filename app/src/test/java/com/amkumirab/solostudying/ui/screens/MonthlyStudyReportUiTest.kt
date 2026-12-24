@@ -45,6 +45,7 @@ class MonthlyStudyReportUiTest {
                         val period = MonthlyStudyPeriod(month, today, earliestDate, ZoneOffset.UTC)
                         flowOf(MonthlyStudyReport(period, emptyList()))
                     },
+                    loadYear = { error("Yearly totals should load only when selected") },
                     onClose = {},
                 )
             }

@@ -2,7 +2,7 @@ package com.amkumirab.solostudying.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.amkumirab.solostudying.domain.insights.MonthlyStudyReport
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
+import com.amkumirab.solostudying.domain.insights.YearlyStudyReport
 import com.amkumirab.solostudying.ui.theme.DarkFantasySurface
 import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
@@ -27,15 +28,21 @@ import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 
+private enum class ReportTab(val label: String) {
+    Week("Week"), Month("Month"), Year("Year"),
+}
+
 @Composable
 internal fun StudyReportDialog(
     loadWeek: (LocalDate?) -> Flow<WeeklyStudyReport>,
     loadMonth: (YearMonth?) -> Flow<MonthlyStudyReport>,
+    loadYear: (Int?) -> Flow<YearlyStudyReport>,
     onClose: () -> Unit,
 ) {
-    var monthSelected by rememberSaveable { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf(ReportTab.Week) }
     var requestedWeek by rememberSaveable { mutableStateOf<Long?>(null) }
     var requestedMonth by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedYear by rememberSaveable { mutableStateOf<Int?>(null) }
     var retry by remember { mutableIntStateOf(0) }
 
     AlertDialog(
@@ -43,33 +50,38 @@ internal fun StudyReportDialog(
         title = { Text("Study report") },
         text = {
             Column {
-                Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !monthSelected,
-                        onClick = { monthSelected = false },
-                        label = { Text("Week") },
-                        modifier = Modifier.testTag("study_report_week"),
-                    )
-                    FilterChip(
-                        selected = monthSelected,
-                        onClick = { monthSelected = true },
-                        label = { Text("Month") },
-                        modifier = Modifier.testTag("study_report_month"),
-                    )
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReportTab.entries.forEach { tab ->
+                        FilterChip(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            label = { Text(tab.label) },
+                            modifier = Modifier.testTag("study_report_${tab.name.lowercase()}"),
+                        )
+                    }
                 }
-                if (monthSelected) {
-                    val source = remember(loadMonth, requestedMonth, retry) {
-                        loadMonth(requestedMonth?.let(YearMonth::parse))
+                when (selectedTab) {
+                    ReportTab.Week -> {
+                        val source = remember(loadWeek, requestedWeek, retry) {
+                            loadWeek(requestedWeek?.let(LocalDate::ofEpochDay))
+                        }
+                        StudyReportResult(source, onRetry = { retry++ }) { report ->
+                            WeeklyStudyReportContent(report, onSelectWeek = { requestedWeek = it?.toEpochDay() })
+                        }
                     }
-                    StudyReportResult(source, onRetry = { retry++ }) { report ->
-                        MonthlyStudyReportContent(report, onSelectMonth = { requestedMonth = it?.toString() })
+                    ReportTab.Month -> {
+                        val source = remember(loadMonth, requestedMonth, retry) {
+                            loadMonth(requestedMonth?.let(YearMonth::parse))
+                        }
+                        StudyReportResult(source, onRetry = { retry++ }) { report ->
+                            MonthlyStudyReportContent(report, onSelectMonth = { requestedMonth = it?.toString() })
+                        }
                     }
-                } else {
-                    val source = remember(loadWeek, requestedWeek, retry) {
-                        loadWeek(requestedWeek?.let(LocalDate::ofEpochDay))
-                    }
-                    StudyReportResult(source, onRetry = { retry++ }) { report ->
-                        WeeklyStudyReportContent(report, onSelectWeek = { requestedWeek = it?.toEpochDay() })
+                    ReportTab.Year -> {
+                        val source = remember(loadYear, requestedYear, retry) { loadYear(requestedYear) }
+                        StudyReportResult(source, onRetry = { retry++ }) { report ->
+                            YearlyStudyReportContent(report, onSelectYear = { requestedYear = it })
+                        }
                     }
                 }
             }

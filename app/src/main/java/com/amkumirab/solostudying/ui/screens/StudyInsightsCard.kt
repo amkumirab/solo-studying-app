@@ -92,6 +92,7 @@ internal fun StudyInsightsSection(
         StudyInsightsDetail.Report -> StudyReportDialog(
             loadWeek = status::weeklyStudyReport,
             loadMonth = status::monthlyStudyReport,
+            loadYear = status::yearlyStudyReport,
             onClose = { detail = null },
         )
         null -> Unit

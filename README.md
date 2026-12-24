@@ -58,7 +58,7 @@ page organization have since changed; these are not screenshots of the latest bu
 - Post-session summaries for time, rewards, levels, streaks, and progress
 - Optional post-session break timers with persistent countdowns and completion alerts
 - Optional alarm-style timer completion screen, bounded vibration, silent-mode support and a test preview
-- Weekly, monthly, and lifetime study insights with goal and period comparisons
+- Weekly, monthly, yearly, and lifetime study insights with goal and period comparisons
 - Independent skill progression based on focused time
 - Custom real-life rewards purchased with earned gold
 - Streaks, level progression, and recovery challenges
@@ -94,9 +94,9 @@ In **Profile → Overview**, open **Study calendar** under **Study Insights** to
 review the year and select a day for its recorded time and sessions. See
 [the study calendar guide](docs/STUDY_CALENDAR.md).
 
-Open **Study report** in the same section and choose **Week** or **Month** to
-review recorded time and active days. Both views compare matching calendar days
-from the previous period. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
+Open **Study report** in the same section and choose **Week**, **Month**, or
+**Year** to compare recorded time and active days with the previous period.
+The yearly view breaks down study time by month. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
 
 In **Study → Goals**, edit an estimate without losing time already studied.
 Use **Open Second Gate** on a completed goal to add extra study inside its card,

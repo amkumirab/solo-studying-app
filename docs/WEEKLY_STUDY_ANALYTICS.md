@@ -1,10 +1,11 @@
 # Study reports
 
 In **Profile → Overview**, open **Study report** under **Study Insights**.
-Choose **Week** or **Month**. Both views show recorded study time, active days,
-and a daily breakdown. Use the arrows to browse through the current period.
+Choose **Week**, **Month**, or **Year** to review recorded time and active days.
+The first two views break down time by day, the yearly view by month.
+Use the arrows to browse past periods. Each tab keeps its own selection.
 Weekly history starts at the first recorded session or the first session in
-the saved plan, whichever is earlier. Monthly history starts at the first
+the saved plan, whichever is earlier. Monthly and yearly history start at the first
 recorded session.
 
 **Week:** Completed weeks compare all seven days. The current week compares from Monday
@@ -37,7 +38,15 @@ present in both ranges. For example, December 1–15 compares with November
 the difference; March 29–31 still count in the March total and appear with
 no counterpart in the daily breakdown.
 
+**Year:** The current year runs from January 1 through today. On March 10, for
+example, both columns end on March 10, so neither includes the rest of March.
+Past years cover all twelve months. February 29 counts toward the recorded
+totals, active days and February row, but not the change between years.
+If there is no recorded study on comparable dates in the previous year, the
+report shows a message instead of claiming an increase. A dash means the
+previous year is outside the saved history.
+
 The report assigns each session to its recorded date in the device's time zone,
 as the study calendar does. Unlike the planner's weekly report, it does not
-assign session credit to a planned slot. Reviewing past weeks does not change
+assign session credit to a planned slot. Reviewing past periods does not change
 any sessions or plans.

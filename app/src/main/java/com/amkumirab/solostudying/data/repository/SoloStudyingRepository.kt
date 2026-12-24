@@ -21,6 +21,7 @@ import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
 import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
+import com.amkumirab.solostudying.domain.insights.YearlyStudyReport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,14 +66,31 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     internal fun studyCalendar(year: Int?, today: LocalDate, zoneId: ZoneId): Flow<StudyCalendar> =
         database.invalidationTracker.createFlow("study_sessions").map {
+            database.withTransaction { readStudyCalendar(year, today, zoneId) }
+        }.distinctUntilChanged()
+
+    internal fun yearlyStudyReport(year: Int?, today: LocalDate, zoneId: ZoneId): Flow<YearlyStudyReport> =
+        database.invalidationTracker.createFlow("study_sessions").map {
             database.withTransaction {
-                val earliestYear = dao.getEarliestSessionTimestamp()
-                    ?.let { Instant.ofEpochMilli(it).atZone(zoneId).year.coerceIn(1, today.year) }
-                    ?: today.year
-                val period = StudyCalendarPeriod((year ?: today.year).coerceIn(earliestYear, today.year), today, zoneId)
-                StudyCalendar(period, earliestYear, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
+                val selected = readStudyCalendar(year, today, zoneId)
+                val previous = if (selected.period.year > selected.earliestYear) {
+                    val through = selected.period.lastInspectableDay.minusYears(1)
+                    readStudyCalendar(StudyCalendarPeriod(through.year, through, zoneId), selected.earliestYear)
+                } else null
+                YearlyStudyReport(selected, previous)
             }
         }.distinctUntilChanged()
+
+    private suspend fun readStudyCalendar(year: Int?, today: LocalDate, zoneId: ZoneId): StudyCalendar {
+        val earliestYear = dao.getEarliestSessionTimestamp()
+            ?.let { Instant.ofEpochMilli(it).atZone(zoneId).year.coerceIn(1, today.year) }
+            ?: today.year
+        val period = StudyCalendarPeriod((year ?: today.year).coerceIn(earliestYear, today.year), today, zoneId)
+        return readStudyCalendar(period, earliestYear)
+    }
+
+    private suspend fun readStudyCalendar(period: StudyCalendarPeriod, earliestYear: Int) =
+        StudyCalendar(period, earliestYear, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)))
 
     internal fun weeklyStudyReport(
         week: LocalDate?, today: LocalDate, zoneId: ZoneId, schedule: WeeklyStudySchedule = WeeklyStudySchedule(),

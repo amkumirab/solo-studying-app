@@ -5,6 +5,7 @@ import androidx.room.*
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.insights.InsightSessionGroup
 import com.amkumirab.solostudying.domain.insights.StudyDayTotal
+import com.amkumirab.solostudying.domain.insights.StudyTimeGroup
 import kotlinx.coroutines.flow.Flow
 
 private const val VISIBLE_GOAL = """
@@ -174,6 +175,15 @@ interface SoloStudyingDao {
 
     @RawQuery
     suspend fun readStudyDayTotals(query: RoomRawQuery): List<StudyDayTotal>
+
+    // Keep sessions with the same timestamp together at page boundaries.
+    @Query("""
+        SELECT timestamp, SUM(durationSeconds) AS studySeconds, COUNT(*) AS sessionCount
+        FROM study_sessions
+        WHERE timestamp >= :startMillis AND timestamp < :endMillis AND durationSeconds > 0
+        GROUP BY timestamp ORDER BY timestamp DESC LIMIT :pageSize
+    """)
+    suspend fun readStudyTimes(startMillis: Long, endMillis: Long, pageSize: Int): List<StudyTimeGroup>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: StudySessionEntity): Long

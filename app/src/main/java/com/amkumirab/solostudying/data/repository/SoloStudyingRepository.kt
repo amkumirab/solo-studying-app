@@ -7,10 +7,12 @@ import com.amkumirab.solostudying.data.dao.studyDayTotalsQuery
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.session.SessionNotePolicy
+import com.amkumirab.solostudying.domain.session.SessionReadPeriod
 import com.amkumirab.solostudying.domain.dungeon.DungeonStudyPlanInput
 import com.amkumirab.solostudying.domain.dungeon.DungeonGoalEdit
 import com.amkumirab.solostudying.domain.dungeon.MAX_GOAL_MINUTES
 import com.amkumirab.solostudying.domain.dungeon.isValid
+import com.amkumirab.solostudying.domain.insights.InsightRange
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightHistory
 import com.amkumirab.solostudying.domain.insights.LifetimeInsightPeriod
 import com.amkumirab.solostudying.domain.insights.MonthlyStudyPeriod
@@ -18,6 +20,8 @@ import com.amkumirab.solostudying.domain.insights.MonthlyStudyReport
 import com.amkumirab.solostudying.domain.insights.RecentInsightPeriod
 import com.amkumirab.solostudying.domain.insights.StudyCalendar
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
+import com.amkumirab.solostudying.domain.insights.StudyPatternTotals
+import com.amkumirab.solostudying.domain.insights.StudyPatterns
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
 import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
@@ -63,6 +67,26 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     internal fun recentInsightGroups(period: RecentInsightPeriod) =
         dao.getRecentInsightGroups(insightGroupsQuery(period.starts)).distinctUntilChanged()
+
+    internal fun studyPatterns(range: InsightRange, period: SessionReadPeriod): Flow<StudyPatterns> {
+        val start = range.dayCount?.let { days ->
+            period.today.minusDays(days - 1L).atStartOfDay(period.zoneId).toInstant().toEpochMilli()
+        } ?: Long.MIN_VALUE
+        return database.invalidationTracker.createFlow("study_sessions").map {
+            database.withTransaction {
+                val totals = StudyPatternTotals(period.zoneId)
+                val pageSize = 512
+                var end = period.tomorrowMillis
+                while (true) {
+                    val groups = dao.readStudyTimes(start, end, pageSize)
+                    groups.forEach(totals::add)
+                    if (groups.size < pageSize) break
+                    end = groups.last().timestamp
+                }
+                totals.snapshot()
+            }
+        }.distinctUntilChanged()
+    }
 
     internal fun studyCalendar(year: Int?, today: LocalDate, zoneId: ZoneId): Flow<StudyCalendar> =
         database.invalidationTracker.createFlow("study_sessions").map {

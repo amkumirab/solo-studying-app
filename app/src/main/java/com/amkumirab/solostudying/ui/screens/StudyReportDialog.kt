@@ -95,7 +95,7 @@ internal fun StudyReportDialog(
 }
 
 @Composable
-private fun <T> StudyReportResult(source: Flow<T>, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
+internal fun <T> StudyReportResult(source: Flow<T>, onRetry: () -> Unit, content: @Composable (T) -> Unit) {
     val report = collectStudyReportResult(source)
     when {
         report == null -> Text("Loading study report…")

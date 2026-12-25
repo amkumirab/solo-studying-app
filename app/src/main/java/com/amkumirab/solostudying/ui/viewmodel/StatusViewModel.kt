@@ -156,6 +156,11 @@ class StatusViewModel(
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun studyPatterns(range: InsightRange) = sessionPeriod.flatMapLatest { period ->
+        repository.studyPatterns(range, period)
+    }.flowOn(insightDispatcher)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     internal fun studyCalendar(year: Int?) = sessionPeriod.flatMapLatest { period ->
         repository.studyCalendar(year, period.today, period.zoneId)
     }.flowOn(insightDispatcher)

@@ -207,6 +207,43 @@ class AppNavigationIntegrationTest {
         waitForSubject("Top subject: Databases · 1h 30m")
     }
 
+    @Test fun `study patterns follow the selected range and refresh when another session is saved`() {
+        val period = SessionReadPeriod.current()
+        fun save(daysAgo: Long) = runBlocking {
+            database.soloStudyingDao().insertSession(
+                StudySessionEntity(
+                    bossId = null, bossName = "History", durationSeconds = 600L,
+                    timestamp = period.today.minusDays(daysAgo).atTime(18, 30)
+                        .atZone(period.zoneId).toInstant().toEpochMilli(),
+                    xpEarned = 5, goldEarned = 2, wasCompleted = true,
+                )
+            )
+        }
+        save(15)
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent {
+            SoloStudyingTheme { StudyInsightsSection(UserProfileEntity(), viewModel.statusViewModel) }
+        }
+        fun waitFor(text: String) = rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("open_study_patterns").performClick()
+        waitFor("No study time recorded in this range.")
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithTag("insights_range_Last30Days").performClick()
+        rule.onNodeWithTag("open_study_patterns").performClick()
+        waitFor("18:00–18:59 · 1 session")
+        save(0)
+        waitFor("18:00–18:59 · 2 sessions")
+        rule.onNodeWithText("Hours").performScrollTo().performClick().assertIsSelected()
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor("18:00–18:59 · 2 sessions")
+        rule.onNodeWithText("Hours").assertIsSelected()
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithTag("insights_range_Last30Days").assertIsSelected()
+        rule.onNodeWithTag("study_patterns_dialog").assertDoesNotExist()
+    }
+
     @Test fun `rewards refresh after a change made while another tab is visible`() {
         rule.setContent { SoloStudyingTheme { MainAppScreen(viewModel) } }
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty() }

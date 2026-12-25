@@ -56,6 +56,7 @@ import com.amkumirab.solostudying.data.entity.UserProfileEntity
 import com.amkumirab.solostudying.domain.insights.InsightBucket
 import com.amkumirab.solostudying.domain.insights.InsightRange
 import com.amkumirab.solostudying.domain.insights.StudyInsights
+import com.amkumirab.solostudying.domain.insights.StudyPatterns
 import com.amkumirab.solostudying.ui.theme.DarkCardBorder
 import com.amkumirab.solostudying.ui.theme.DarkFantasySurface
 import com.amkumirab.solostudying.ui.theme.NeonBlueAccent
@@ -64,6 +65,7 @@ import com.amkumirab.solostudying.ui.theme.RpgGold
 import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
 import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlin.math.roundToInt
 
 private enum class StudyInsightsDetail { Calendar, Report }
@@ -83,6 +85,7 @@ internal fun StudyInsightsSection(
     StudyInsightsCard(
         onOpenCalendar = { detail = StudyInsightsDetail.Calendar },
         onOpenReport = { detail = StudyInsightsDetail.Report },
+        loadPatterns = status::studyPatterns,
     ) { range ->
         val source = remember(status, range, targets) { status.studyInsights(range, targets) }
         key(source) { source.collectAsStateWithLifecycle(initialValue = null).value }
@@ -103,10 +106,16 @@ internal fun StudyInsightsSection(
 internal fun StudyInsightsCard(
     onOpenCalendar: (() -> Unit)? = null,
     onOpenReport: (() -> Unit)? = null,
+    loadPatterns: ((InsightRange) -> Flow<StudyPatterns>)? = null,
     insightsForRange: @Composable (InsightRange) -> StudyInsights?,
 ) {
-    var selectedRange by remember { mutableStateOf(InsightRange.Last7Days) }
+    var selectedRange by rememberSaveable { mutableStateOf(InsightRange.Last7Days) }
+    var showPatterns by rememberSaveable { mutableStateOf(false) }
     val insights = insightsForRange(selectedRange)
+
+    if (showPatterns && loadPatterns != null) {
+        StudyPatternsDialog(selectedRange, loadPatterns, onClose = { showPatterns = false })
+    }
 
     Column(
         modifier = Modifier
@@ -139,7 +148,7 @@ internal fun StudyInsightsCard(
                 )
             }
         }
-        if (onOpenCalendar != null || onOpenReport != null) {
+        if (onOpenCalendar != null || onOpenReport != null || loadPatterns != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onOpenCalendar != null) {
                     TextButton(onClick = onOpenCalendar, modifier = Modifier.testTag("open_study_calendar")) {
@@ -149,6 +158,11 @@ internal fun StudyInsightsCard(
                 if (onOpenReport != null) {
                     TextButton(onClick = onOpenReport, modifier = Modifier.testTag("open_study_report")) {
                         Text("Study report")
+                    }
+                }
+                if (loadPatterns != null) {
+                    TextButton(onClick = { showPatterns = true }, modifier = Modifier.testTag("open_study_patterns")) {
+                        Text("Patterns")
                     }
                 }
             }

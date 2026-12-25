@@ -50,3 +50,19 @@ The report assigns each session to its recorded date in the device's time zone,
 as the study calendar does. Unlike the planner's weekly report, it does not
 assign session credit to a planned slot. Reviewing past periods does not change
 any sessions or plans.
+
+## Study patterns
+
+In **Profile → Overview → Study Insights**, select a range and open **Patterns**.
+The 7-day and 30-day ranges include today. **All time** uses the entire saved
+history through today. Only sessions with positive recorded time count.
+
+- **Weekdays** adds up the time recorded on each day of the week. Two Monday
+  sessions of 20 and 40 minutes contribute one hour to Monday.
+- **Hours** counts sessions by the local hour they were saved. A session
+  saved at 18:20 adds one entry to 18:00–18:59, regardless of its duration.
+  Hours without saves are omitted. Equal peaks share the highlight.
+
+The timestamp marks when a session was saved, including partial sessions
+and manual completions. It cannot tell when every minute was studied or
+how focused you were.

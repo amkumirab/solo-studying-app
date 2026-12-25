@@ -98,6 +98,10 @@ Open **Study report** in the same section and choose **Week**, **Month**, or
 **Year** to compare recorded time and active days with the previous period.
 The yearly view breaks down study time by month. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
 
+Choose **7 days**, **30 days**, or **All time** in **Study Insights**, then open
+**Patterns** to see which weekdays account for the most recorded time and
+when you save the most sessions.
+
 In **Study → Goals**, edit an estimate without losing time already studied.
 Use **Open Second Gate** on a completed goal to add extra study inside its card,
 or **Deleted goals** to restore a goal with its original progress.

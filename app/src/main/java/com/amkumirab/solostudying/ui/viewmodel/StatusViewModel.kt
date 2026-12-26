@@ -19,6 +19,7 @@ import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
 import com.amkumirab.solostudying.domain.insights.calculateLifetimeStudyInsights
 import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
+import com.amkumirab.solostudying.domain.insights.skillProgress
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
 import com.amkumirab.solostudying.focus.DistractionHistoryStore
 import com.amkumirab.solostudying.notification.NotificationHelper
@@ -159,6 +160,16 @@ class StatusViewModel(
     internal fun studyPatterns(range: InsightRange) = sessionPeriod.flatMapLatest { period ->
         repository.studyPatterns(range, period)
     }.flowOn(insightDispatcher)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    internal fun subjectProgress(range: InsightRange) = sessionPeriod.flatMapLatest { period ->
+        val names = withContext(Dispatchers.IO) {
+            studyPlannerStore.readData().subjects.associate { it.bossId to it.name }
+        }
+        repository.subjectProgress(range, period, names)
+    }.flowOn(insightDispatcher)
+
+    internal fun skillProgress() = repository.allSkills.map { skillProgress(it) }.flowOn(insightDispatcher)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun studyCalendar(year: Int?) = sessionPeriod.flatMapLatest { period ->

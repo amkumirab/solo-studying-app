@@ -76,6 +76,7 @@ internal fun StudyInsightsSection(
     status: StatusViewModel,
 ) {
     var detail by rememberSaveable { mutableStateOf<StudyInsightsDetail?>(null) }
+    var progressRange by rememberSaveable { mutableStateOf<InsightRange?>(null) }
     val targets = remember(profile.scheduleWeekdayMinutes, profile.scheduleMinutesPerDay) {
         profile.scheduleWeekdayMinutes.split(",")
             .mapNotNull { it.trim().toIntOrNull() }
@@ -86,9 +87,18 @@ internal fun StudyInsightsSection(
         onOpenCalendar = { detail = StudyInsightsDetail.Calendar },
         onOpenReport = { detail = StudyInsightsDetail.Report },
         loadPatterns = status::studyPatterns,
+        onOpenProgress = { progressRange = it },
     ) { range ->
         val source = remember(status, range, targets) { status.studyInsights(range, targets) }
         key(source) { source.collectAsStateWithLifecycle(initialValue = null).value }
+    }
+    progressRange?.let { range ->
+        StudyProgressDialog(
+            range = range,
+            loadSubjects = status::subjectProgress,
+            loadSkills = status::skillProgress,
+            onClose = { progressRange = null },
+        )
     }
     when (detail) {
         StudyInsightsDetail.Calendar -> StudyCalendarDialog(status, onClose = { detail = null })
@@ -107,6 +117,7 @@ internal fun StudyInsightsCard(
     onOpenCalendar: (() -> Unit)? = null,
     onOpenReport: (() -> Unit)? = null,
     loadPatterns: ((InsightRange) -> Flow<StudyPatterns>)? = null,
+    onOpenProgress: ((InsightRange) -> Unit)? = null,
     insightsForRange: @Composable (InsightRange) -> StudyInsights?,
 ) {
     var selectedRange by rememberSaveable { mutableStateOf(InsightRange.Last7Days) }
@@ -227,6 +238,14 @@ internal fun StudyInsightsCard(
                     } else {
                         Spacer(Modifier.height(14.dp))
                         InsightHighlights(insights = insights)
+                    }
+                }
+                if (onOpenProgress != null) {
+                    TextButton(
+                        onClick = { onOpenProgress(selectedRange) },
+                        modifier = Modifier.fillMaxWidth().testTag("open_study_progress"),
+                    ) {
+                        Text("Subjects & skills")
                     }
                 }
             }

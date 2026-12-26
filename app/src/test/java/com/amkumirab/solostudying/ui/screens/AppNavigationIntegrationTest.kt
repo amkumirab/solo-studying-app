@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import com.amkumirab.solostudying.data.entity.BossEntity
 import com.amkumirab.solostudying.data.entity.RewardItemEntity
+import com.amkumirab.solostudying.data.entity.SkillEntity
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.UserProfileEntity
@@ -242,6 +243,45 @@ class AppNavigationIntegrationTest {
         rule.onNodeWithText("Done").performClick()
         rule.onNodeWithTag("insights_range_Last30Days").assertIsSelected()
         rule.onNodeWithTag("study_patterns_dialog").assertDoesNotExist()
+    }
+
+    @Test fun `study progress keeps the range and refreshes subjects and skills independently`() {
+        val dao = database.soloStudyingDao()
+        val period = SessionReadPeriod.current()
+        val oldSession = StudySessionEntity(
+            bossId = null, bossName = "Algorithms", durationSeconds = 600L,
+            timestamp = period.today.minusDays(18).atStartOfDay(period.zoneId).toInstant().toEpochMilli(),
+            xpEarned = 0, goldEarned = 0, wasCompleted = true,
+        )
+        val skill = SkillEntity(id = 700, name = "Recall", spentSeconds = 120L, targetMinutes = 3)
+        runBlocking {
+            dao.insertSession(oldSession)
+            dao.insertSkill(skill)
+        }
+        val restoration = StateRestorationTester(rule)
+        restoration.setContent {
+            SoloStudyingTheme { StudyInsightsSection(UserProfileEntity(), viewModel.statusViewModel) }
+        }
+        fun waitFor(text: String) = rule.waitUntil(10_000) {
+            rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag("insights_range_Last30Days").performClick()
+        rule.onNodeWithTag("open_study_progress").performClick()
+        waitFor("10m · 1 session")
+        runBlocking { dao.insertSession(oldSession.copy(timestamp = period.todayMillis)) }
+        waitFor("20m · 2 sessions")
+        rule.onNodeWithText("Skills").performClick().assertIsSelected()
+        waitFor("1m to mastery")
+        runBlocking { dao.updateSkill(skill.copy(spentSeconds = 160L)) }
+        waitFor("20s to mastery")
+        restoration.emulateSavedInstanceStateRestore()
+        waitFor("20s to mastery")
+        rule.onNodeWithText("Skills").assertIsSelected()
+        rule.onNodeWithText("Subjects").performClick()
+        waitFor("20m · 2 sessions")
+        rule.onNodeWithText("Done").performClick()
+        rule.onNodeWithTag("insights_range_Last30Days").assertIsSelected()
+        rule.onNodeWithTag("study_progress_dialog").assertDoesNotExist()
     }
 
     @Test fun `rewards refresh after a change made while another tab is visible`() {

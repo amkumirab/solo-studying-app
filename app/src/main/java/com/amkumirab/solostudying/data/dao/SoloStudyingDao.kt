@@ -6,6 +6,7 @@ import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.insights.InsightSessionGroup
 import com.amkumirab.solostudying.domain.insights.StudyDayTotal
 import com.amkumirab.solostudying.domain.insights.StudyTimeGroup
+import com.amkumirab.solostudying.domain.insights.SubjectTimeGroup
 import kotlinx.coroutines.flow.Flow
 
 private const val VISIBLE_GOAL = """
@@ -184,6 +185,18 @@ interface SoloStudyingDao {
         GROUP BY timestamp ORDER BY timestamp DESC LIMIT :pageSize
     """)
     suspend fun readStudyTimes(startMillis: Long, endMillis: Long, pageSize: Int): List<StudyTimeGroup>
+
+    @Query("""
+        SELECT bossId, bossName, isFreeStudy,
+               SUM(CASE WHEN timestamp >= :currentStart THEN durationSeconds ELSE 0 END) AS seconds,
+               COUNT(CASE WHEN timestamp >= :currentStart THEN 1 END) AS sessionCount,
+               SUM(CASE WHEN timestamp < :currentStart THEN durationSeconds ELSE 0 END) AS previousSeconds
+        FROM study_sessions
+        WHERE timestamp >= :start AND timestamp < :endExclusive AND durationSeconds > 0
+        GROUP BY bossId, bossName, isFreeStudy
+        ORDER BY MAX(timestamp) DESC, MAX(id) DESC
+    """)
+    fun subjectTimes(start: Long, currentStart: Long, endExclusive: Long): Flow<List<SubjectTimeGroup>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: StudySessionEntity): Long

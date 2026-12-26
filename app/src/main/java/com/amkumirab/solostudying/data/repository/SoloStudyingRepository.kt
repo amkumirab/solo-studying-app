@@ -22,10 +22,12 @@ import com.amkumirab.solostudying.domain.insights.StudyCalendar
 import com.amkumirab.solostudying.domain.insights.StudyCalendarPeriod
 import com.amkumirab.solostudying.domain.insights.StudyPatternTotals
 import com.amkumirab.solostudying.domain.insights.StudyPatterns
+import com.amkumirab.solostudying.domain.insights.SubjectProgress
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
 import com.amkumirab.solostudying.domain.insights.WeeklyStudySchedule
 import com.amkumirab.solostudying.domain.insights.YearlyStudyReport
+import com.amkumirab.solostudying.domain.insights.subjectProgress
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -67,6 +69,20 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     internal fun recentInsightGroups(period: RecentInsightPeriod) =
         dao.getRecentInsightGroups(insightGroupsQuery(period.starts)).distinctUntilChanged()
+
+    internal fun subjectProgress(
+        range: InsightRange, period: SessionReadPeriod, plannerNames: Map<Int, String>,
+    ): Flow<List<SubjectProgress>> {
+        val recent = range.dayCount?.let { RecentInsightPeriod(range, period.today, period.zoneId) }
+        val times = dao.subjectTimes(
+            recent?.starts?.first() ?: Long.MIN_VALUE,
+            recent?.currentStart ?: Long.MIN_VALUE,
+            period.tomorrowMillis,
+        )
+        return times.combine(dao.getAllBosses()) { groups, goals ->
+            subjectProgress(groups, goals, plannerNames, range)
+        }.distinctUntilChanged()
+    }
 
     internal fun studyPatterns(range: InsightRange, period: SessionReadPeriod): Flow<StudyPatterns> {
         val start = range.dayCount?.let { days ->

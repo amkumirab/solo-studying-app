@@ -102,6 +102,10 @@ Choose **7 days**, **30 days**, or **All time** in **Study Insights**, then open
 **Patterns** to see which weekdays account for the most recorded time and
 when you save the most sessions.
 
+Open **Subjects & skills** at the bottom of the same card to compare study
+time by subject, check the time left on a goal, or see which skills are
+closest to mastery. Skill totals always cover all time.
+
 In **Study → Goals**, edit an estimate without losing time already studied.
 Use **Open Second Gate** on a completed goal to add extra study inside its card,
 or **Deleted goals** to restore a goal with its original progress.

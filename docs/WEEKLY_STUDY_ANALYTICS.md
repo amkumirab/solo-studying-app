@@ -66,3 +66,27 @@ history through today. Only sessions with positive recorded time count.
 The timestamp marks when a session was saved, including partial sessions
 and manual completions. It cannot tell when every minute was studied or
 how focused you were.
+
+## Subjects and skills
+
+Select **7 days**, **30 days** or **All time** in **Study Insights**, then
+choose **Subjects & skills** below the chart.
+
+**Subjects** shows recorded time and session counts, highest time first.
+The 7- and 30-day views include today and compare each subject with the
+preceding 7 or 30 local calendar days. Subjects studied only in the previous
+period still appear. **All time** shows totals through today without a comparison.
+
+- Goal sessions stay together across renames and study steps. The report
+  uses the linked planner subject name when available, then the current
+  goal name or the latest recorded title in the report. The overview's
+  **Top subject** highlight uses saved titles, so its grouping can differ.
+- Goal bars show the current goal counter and target, independent of the
+  selected period. Removing a goal does not remove its recorded time.
+- Free study and unlinked sessions are grouped separately by saved title.
+  Sessions with no recorded time do not count.
+
+**Skills** lists the closest unfinished targets first, followed by mastered
+skills. The totals come from saved skill progress, not the subject rows.
+Session history does not identify the trained skill, so changing the date
+range never changes the skill totals.

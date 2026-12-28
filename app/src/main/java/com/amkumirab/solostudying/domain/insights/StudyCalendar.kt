@@ -46,6 +46,9 @@ internal data class StudyCalendar(
     val studySeconds: Long = totals.sumOf { it.studySeconds }
     val activeDays: Int = totals.count { it.studySeconds > 0 }
 
+    val firstTrackedDay: LocalDate?
+        get() = if (period.year > earliestYear) period.firstDay else totalsByDay.keys.minOrNull()
+
     fun day(date: LocalDate): StudyDayTotal? = totalsByDay[date]
 }
 

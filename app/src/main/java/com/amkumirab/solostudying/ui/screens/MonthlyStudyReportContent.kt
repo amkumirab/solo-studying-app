@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.amkumirab.solostudying.domain.insights.MonthlyStudyReport
+import com.amkumirab.solostudying.domain.insights.consistency
 import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
 import java.time.YearMonth
@@ -28,6 +29,7 @@ import java.time.format.FormatStyle
 @Composable
 internal fun MonthlyStudyReportContent(
     report: MonthlyStudyReport,
+    weekdayTargets: List<Int>,
     onSelectMonth: (YearMonth?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -90,6 +92,9 @@ internal fun MonthlyStudyReportContent(
             else "Comparison uses the first ${period.comparableDays} days of each month."
         Text(rangeNote, color = TextMuted, style = MaterialTheme.typography.bodySmall)
 
+        HorizontalDivider()
+        val consistency = remember(report, weekdayTargets) { report.consistency(weekdayTargets) }
+        StudyConsistencyContent(consistency, dates)
         HorizontalDivider()
         Text("Daily breakdown", color = TextWhite, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() })

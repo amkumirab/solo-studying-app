@@ -38,6 +38,7 @@ class MonthlyStudyReportUiTest {
         restoration.setContent {
             SoloStudyingTheme {
                 StudyReportDialog(
+                    weekdayTargets = List(7) { 45 },
                     loadWeek = { date ->
                         flowOf(WeeklyStudyReport(WeeklyStudyPeriod(date, today, earliestDate, ZoneOffset.UTC), emptyList()))
                     },
@@ -77,7 +78,7 @@ class MonthlyStudyReportUiTest {
             total(march.atDay(31), 1_800),
             total(earliestDate.plusDays(28), 1_200),
         ))
-        rule.setContent { SoloStudyingTheme { MonthlyStudyReportContent(report, {}) } }
+        rule.setContent { SoloStudyingTheme { MonthlyStudyReportContent(report, List(7) { 45 }, {}) } }
 
         rule.onNodeWithTag("monthly_study_selected_total").assertTextEquals("40m · 2 active days")
         rule.onNodeWithTag("monthly_study_matched_total").assertTextEquals("10m · 1 active day")

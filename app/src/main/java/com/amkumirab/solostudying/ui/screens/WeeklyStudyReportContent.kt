@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyReport
+import com.amkumirab.solostudying.domain.insights.consistency
 import com.amkumirab.solostudying.ui.theme.NeonBlueAccent
 import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
@@ -37,6 +38,7 @@ import java.util.Locale
 @Composable
 internal fun WeeklyStudyReportContent(
     report: WeeklyStudyReport,
+    weekdayTargets: List<Int>,
     onSelectWeek: (LocalDate?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,6 +87,9 @@ internal fun WeeklyStudyReportContent(
             Text("Both totals cover the same weekdays. Today's time may still grow.",
                 color = TextMuted, style = MaterialTheme.typography.bodySmall)
         }
+        HorizontalDivider()
+        val consistency = remember(report, weekdayTargets) { report.consistency(weekdayTargets) }
+        StudyConsistencyContent(consistency, dateFormatter)
         HorizontalDivider()
         WeeklyPlanComparisonContent(report, locale)
         HorizontalDivider()

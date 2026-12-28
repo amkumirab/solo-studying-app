@@ -51,6 +51,29 @@ as the study calendar does. Unlike the planner's weekly report, it does not
 assign session credit to a planned slot. Reviewing past periods does not change
 any sessions or plans.
 
+## Study consistency
+
+Each report shows two rates for the selected period, starting no earlier
+than your first saved session and ending no later than today.
+
+- **Active days** counts dates with any recorded study time, including rest
+  days, out of all tracked dates.
+- **Daily goals met** counts dates when your total study time reached that
+  weekday's target. Only days with a positive target count. For example,
+  studying 90 minutes on Monday and none on Tuesday meets one of two
+  45-minute targets, even though the total is 90 minutes.
+
+Both periods use the **current** weekday targets in your profile. Changing a
+target updates the rates for past periods without changing your sessions.
+These targets are independent of focus blocks in the planner.
+
+**Compare periods** shows the previous rate followed by the selected rate.
+The comparison only includes dates covered by both periods: matching
+weekdays for weeks, day numbers for months, and month/day pairs for years.
+February 29 stays in its own year's summary. On matching dates the number
+of daily goals can differ, since the weekdays can differ. The button appears
+once there are matching dates in your history.
+
 ## Study patterns
 
 In **Profile → Overview → Study Insights**, select a range and open **Patterns**.

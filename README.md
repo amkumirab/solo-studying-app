@@ -95,7 +95,9 @@ review the year and select a day for its recorded time and sessions. See
 [the study calendar guide](docs/STUDY_CALENDAR.md).
 
 Open **Study report** in the same section and choose **Week**, **Month**, or
-**Year** to compare recorded time and active days with the previous period.
+**Year** to compare recorded time with the previous period. **Study consistency**
+shows how often you studied and how often you met your daily targets.
+Choose **Compare periods** for a side-by-side look at matching dates.
 The yearly view breaks down study time by month. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
 
 Choose **7 days**, **30 days**, or **All time** in **Study Insights**, then open

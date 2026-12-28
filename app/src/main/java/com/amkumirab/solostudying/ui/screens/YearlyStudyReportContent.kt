@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.amkumirab.solostudying.domain.insights.YearlyStudyReport
+import com.amkumirab.solostudying.domain.insights.consistency
 import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
 import java.time.format.DateTimeFormatter
@@ -27,6 +28,7 @@ import java.time.format.FormatStyle
 @Composable
 internal fun YearlyStudyReportContent(
     report: YearlyStudyReport,
+    weekdayTargets: List<Int>,
     onSelectYear: (Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -86,6 +88,9 @@ internal fun YearlyStudyReportContent(
             )
         }
 
+        HorizontalDivider()
+        val consistency = remember(report, weekdayTargets) { report.consistency(weekdayTargets) }
+        StudyConsistencyContent(consistency, dates)
         HorizontalDivider()
         Text("Monthly breakdown", color = TextWhite, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() })

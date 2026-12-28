@@ -34,12 +34,13 @@ import org.robolectric.annotation.Config
 class WeeklyStudyReportUiTest {
     @get:Rule val rule = createComposeRule()
     private val today = LocalDate.of(2026, 12, 16)
+    private val targets = List(7) { 45 }
 
     @Test
     fun `partial report presents both totals and does not show later weekdays`() {
         val period = WeeklyStudyPeriod(null, today, today.minusWeeks(1), ZoneOffset.UTC)
         val report = WeeklyStudyReport(period, listOf(total(today, 1_200), total(today.minusWeeks(1), 2_400)))
-        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, targets, {}) } }
 
         rule.onNodeWithTag("weekly_study_selected_total").assertTextEquals("20m · 1 active day")
         rule.onNodeWithTag("weekly_study_previous_total").assertTextEquals("40m · 1 active day")
@@ -61,7 +62,7 @@ class WeeklyStudyReportUiTest {
             today.minusDays(1) to DistractionTally(2, 60_000),
         )
         val report = WeeklyStudyReport(period, emptyList(), distractions = weeklyDistractionReport(period, totals::get))
-        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, targets, {}) } }
 
         rule.onNodeWithText("Distraction activity").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Selected week: 3 detected visits · 3m estimated · 2 days with data").assertExists()
@@ -76,7 +77,7 @@ class WeeklyStudyReportUiTest {
         val period = WeeklyStudyPeriod(null, today, today.minusWeeks(1), ZoneOffset.UTC)
         val distractions = weeklyDistractionReport(period, mapOf(today to DistractionTally())::get)
         val report = WeeklyStudyReport(period, emptyList(), distractions = distractions)
-        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, targets, {}) } }
 
         rule.onNodeWithText("Selected week: 0 detected visits · 0s estimated · 1 day with data").assertExists()
         rule.onNodeWithText("Previous week: no monitored sessions").assertExists()
@@ -91,7 +92,7 @@ class WeeklyStudyReportUiTest {
             StudyBlock(2, 1, today.plusDays(1), 60),
         ))
         val report = WeeklyStudyReport(period, listOf(total(today, 1_200)), schedule)
-        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, targets, {}) } }
 
         rule.onNodeWithText("Planned: 30m").assertExists()
         rule.onNodeWithText("Recorded: 20m").assertExists()
@@ -109,7 +110,7 @@ class WeeklyStudyReportUiTest {
         val period = WeeklyStudyPeriod(null, today, null, ZoneOffset.UTC)
         val schedule = WeeklyStudySchedule.from(listOf(StudyBlock(1, 1, today.plusDays(1), 30)))
         val report = WeeklyStudyReport(period, listOf(total(today, 600)), schedule)
-        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, {}) } }
+        rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, targets, {}) } }
 
         rule.onNodeWithText("No focus sessions scheduled through today.").assertExists()
         rule.onNodeWithText("10m above plan").assertDoesNotExist()
@@ -121,7 +122,7 @@ class WeeklyStudyReportUiTest {
         rule.setContent {
             SoloStudyingTheme {
                 val period = WeeklyStudyPeriod(selected, today, today.minusWeeks(1), ZoneOffset.UTC)
-                WeeklyStudyReportContent(WeeklyStudyReport(period, emptyList()), { selected = it })
+                WeeklyStudyReportContent(WeeklyStudyReport(period, emptyList()), targets, { selected = it })
             }
         }
 

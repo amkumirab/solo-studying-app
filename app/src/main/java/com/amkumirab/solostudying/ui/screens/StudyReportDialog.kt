@@ -34,6 +34,7 @@ private enum class ReportTab(val label: String) {
 
 @Composable
 internal fun StudyReportDialog(
+    weekdayTargets: List<Int>,
     loadWeek: (LocalDate?) -> Flow<WeeklyStudyReport>,
     loadMonth: (YearMonth?) -> Flow<MonthlyStudyReport>,
     loadYear: (Int?) -> Flow<YearlyStudyReport>,
@@ -66,7 +67,7 @@ internal fun StudyReportDialog(
                             loadWeek(requestedWeek?.let(LocalDate::ofEpochDay))
                         }
                         StudyReportResult(source, onRetry = { retry++ }) { report ->
-                            WeeklyStudyReportContent(report, onSelectWeek = { requestedWeek = it?.toEpochDay() })
+                            WeeklyStudyReportContent(report, weekdayTargets, onSelectWeek = { requestedWeek = it?.toEpochDay() })
                         }
                     }
                     ReportTab.Month -> {
@@ -74,13 +75,13 @@ internal fun StudyReportDialog(
                             loadMonth(requestedMonth?.let(YearMonth::parse))
                         }
                         StudyReportResult(source, onRetry = { retry++ }) { report ->
-                            MonthlyStudyReportContent(report, onSelectMonth = { requestedMonth = it?.toString() })
+                            MonthlyStudyReportContent(report, weekdayTargets, onSelectMonth = { requestedMonth = it?.toString() })
                         }
                     }
                     ReportTab.Year -> {
                         val source = remember(loadYear, requestedYear, retry) { loadYear(requestedYear) }
                         StudyReportResult(source, onRetry = { retry++ }) { report ->
-                            YearlyStudyReportContent(report, onSelectYear = { requestedYear = it })
+                            YearlyStudyReportContent(report, weekdayTargets, onSelectYear = { requestedYear = it })
                         }
                     }
                 }

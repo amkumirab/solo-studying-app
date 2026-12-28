@@ -8,11 +8,12 @@ import java.time.ZoneId
 internal data class WeeklyStudyPeriod(
     private val requestedDate: LocalDate?,
     private val today: LocalDate,
-    private val earliestDate: LocalDate?,
+    val firstSessionDate: LocalDate?,
     val zoneId: ZoneId,
+    private val firstScheduledDate: LocalDate? = null,
 ) {
     val currentWeek = today.monday()
-    val earliestWeek = minOf(earliestDate ?: today, today).monday()
+    val earliestWeek = minOf(firstSessionDate ?: today, firstScheduledDate ?: today, today).monday()
     val weekStart = (requestedDate ?: today).monday().coerceIn(earliestWeek, currentWeek)
     val throughDay = minOf(weekStart.plusDays(6), today)
     val priorWeekStart = weekStart.minusWeeks(1)

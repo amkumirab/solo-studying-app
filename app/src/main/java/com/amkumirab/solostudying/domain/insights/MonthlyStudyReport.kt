@@ -8,11 +8,11 @@ import java.time.ZoneId
 internal data class MonthlyStudyPeriod(
     private val requestedMonth: YearMonth?,
     private val today: LocalDate,
-    private val earliestDate: LocalDate?,
+    val firstSessionDate: LocalDate?,
     val zoneId: ZoneId,
 ) {
     val currentMonth: YearMonth = YearMonth.from(today)
-    val earliestMonth: YearMonth = YearMonth.from(minOf(earliestDate ?: today, today))
+    val earliestMonth: YearMonth = YearMonth.from(minOf(firstSessionDate ?: today, today))
     val month = (requestedMonth ?: currentMonth).coerceIn(earliestMonth, currentMonth)
     val throughDay: LocalDate = minOf(month.atEndOfMonth(), today)
     val priorMonth: YearMonth = month.minusMonths(1)

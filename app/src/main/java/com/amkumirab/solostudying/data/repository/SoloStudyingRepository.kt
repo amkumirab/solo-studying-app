@@ -139,8 +139,7 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
             database.withTransaction {
                 val firstStudyDate = dao.getEarliestSessionTimestamp()
                     ?.let { Instant.ofEpochMilli(it).atZone(zoneId).toLocalDate() }
-                val earliestDate = listOfNotNull(firstStudyDate, schedule.firstScheduledDate).minOrNull()
-                val period = WeeklyStudyPeriod(week, today, earliestDate, zoneId)
+                val period = WeeklyStudyPeriod(week, today, firstStudyDate, zoneId, schedule.firstScheduledDate)
                 WeeklyStudyReport(period, dao.readStudyDayTotals(studyDayTotalsQuery(period.queryBoundaries)), schedule)
             }
         }.distinctUntilChanged()

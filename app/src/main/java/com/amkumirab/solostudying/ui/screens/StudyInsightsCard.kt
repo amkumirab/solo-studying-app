@@ -103,6 +103,7 @@ internal fun StudyInsightsSection(
     when (detail) {
         StudyInsightsDetail.Calendar -> StudyCalendarDialog(status, onClose = { detail = null })
         StudyInsightsDetail.Report -> StudyReportDialog(
+            weekdayTargets = targets,
             loadWeek = status::weeklyStudyReport,
             loadMonth = status::monthlyStudyReport,
             loadYear = status::yearlyStudyReport,

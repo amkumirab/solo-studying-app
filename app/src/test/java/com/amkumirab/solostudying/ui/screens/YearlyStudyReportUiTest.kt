@@ -42,6 +42,7 @@ class YearlyStudyReportUiTest {
         restoration.setContent {
             SoloStudyingTheme {
                 StudyReportDialog(
+                    weekdayTargets = List(7) { 45 },
                     loadWeek = {
                         flowOf(WeeklyStudyReport(WeeklyStudyPeriod(it, today, earliest, ZoneOffset.UTC), emptyList()))
                     },

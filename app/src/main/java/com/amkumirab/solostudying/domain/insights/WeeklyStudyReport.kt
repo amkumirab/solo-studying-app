@@ -53,7 +53,7 @@ internal data class WeeklyStudyReport(
     val period: WeeklyStudyPeriod,
     private val totals: List<StudyDayTotal>,
     private val schedule: WeeklyStudySchedule = WeeklyStudySchedule(),
-    val distractions: WeeklyDistractionReport = WeeklyDistractionReport(),
+    val distractions: DistractionTrend = DistractionTrend(),
 ) {
     val days: List<WeeklyStudyDay> = totals.associateBy {
         Instant.ofEpochMilli(it.dayStart).atZone(period.zoneId).toLocalDate()

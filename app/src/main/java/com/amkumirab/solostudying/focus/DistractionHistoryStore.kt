@@ -3,8 +3,10 @@ package com.amkumirab.solostudying.focus
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
-import com.amkumirab.solostudying.domain.insights.WeeklyDistractionReport
+import com.amkumirab.solostudying.domain.insights.DistractionTrend
+import com.amkumirab.solostudying.domain.insights.MonthlyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
+import com.amkumirab.solostudying.domain.insights.monthlyDistractionReport
 import com.amkumirab.solostudying.domain.insights.weeklyDistractionReport
 import com.amkumirab.solostudying.domain.session.DistractionReport
 import com.amkumirab.solostudying.domain.session.DistractionTally
@@ -65,10 +67,16 @@ internal class DistractionHistoryStore(context: Context) {
         return DistractionReport(totals)
     }
 
-    fun weeklyReport(period: WeeklyStudyPeriod, today: LocalDate): WeeklyDistractionReport {
+    fun weeklyReport(period: WeeklyStudyPeriod, today: LocalDate): DistractionTrend =
+        weeklyDistractionReport(period, savedDayReader(today))
+
+    fun monthlyReport(period: MonthlyStudyPeriod, today: LocalDate): DistractionTrend =
+        monthlyDistractionReport(period, savedDayReader(today))
+
+    private fun savedDayReader(today: LocalDate): (LocalDate) -> DistractionTally? {
         val savedDays = preferences.all
         val firstRetainedDay = today.minusDays(RETENTION_DAYS - 1L)
-        return weeklyDistractionReport(period) { date ->
+        return { date ->
             if (date < firstRetainedDay || date > today) null
             else (savedDays[DAY_PREFIX + date.toEpochDay()] as? String)?.let(::decode)?.let {
                 DistractionReport(it).total

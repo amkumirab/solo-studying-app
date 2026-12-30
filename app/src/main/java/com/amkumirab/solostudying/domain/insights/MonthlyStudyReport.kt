@@ -34,6 +34,7 @@ internal data class MonthlyStudyDay(
 internal data class MonthlyStudyReport(
     val period: MonthlyStudyPeriod,
     private val totals: List<StudyDayTotal>,
+    val distractions: DistractionTrend = DistractionTrend(),
 ) {
     val days: List<MonthlyStudyDay> = totals.associateBy {
         Instant.ofEpochMilli(it.dayStart).atZone(period.zoneId).toLocalDate()

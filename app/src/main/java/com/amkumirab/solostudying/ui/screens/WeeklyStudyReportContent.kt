@@ -93,7 +93,7 @@ internal fun WeeklyStudyReportContent(
         HorizontalDivider()
         WeeklyPlanComparisonContent(report, locale)
         HorizontalDivider()
-        WeeklyDistractionContent(report.distractions)
+        DistractionTrendContent(report.distractions, DistractionInterval.Week, week)
         HorizontalDivider()
         Text("Daily breakdown", color = TextWhite, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() })

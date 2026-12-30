@@ -22,15 +22,6 @@ If the saved plan has no sessions in the selected week, there is no baseline
 to compare against. Replacing or removing a plan does not preserve a historical
 copy of that plan in the report.
 
-**Distraction activity:** The Week tab also shows detected visits to selected
-apps and estimated time spent in them during finished, monitored sessions.
-The totals show how many days had observations. The change is calculated only
-on matching weekdays with data in both periods; days without observations are
-never treated as zero. Older releases did not save zero-visit days, so those
-days may be missing from existing history. Estimates are kept on this device,
-within the 90-day history window. They do not measure concentration or change
-study time, rewards, or timer behavior.
-
 **Month:** The selected calendar month shows its full recorded total through
 today or its last day, whichever comes first. The comparison uses only dates
 present in both ranges. For example, December 1–15 compares with November
@@ -50,6 +41,28 @@ The report assigns each session to its recorded date in the device's time zone,
 as the study calendar does. Unlike the planner's weekly report, it does not
 assign session credit to a planned slot. Reviewing past periods does not change
 any sessions or plans.
+
+## Distraction activity
+
+In **Week** or **Month**, choose **Show daily distractions** to see visits
+to selected apps and estimated time during finished, monitored sessions.
+The two columns pair the same weekdays across weeks or the same day numbers
+across months. Dates with no observations on either side are omitted.
+
+- **0 visits** means monitoring recorded no visits that day.
+- **No data** means there is no saved observation for that date.
+- **No matching date** means the previous month was shorter.
+
+Each total includes all observed days in its displayed range. Only pairs
+with observations on both sides count toward the change. For example, a
+visit on March 31 counts in March but cannot be compared with February.
+For a month in progress, the previous range stops at the same day number
+or the end of that month, whichever comes first.
+
+Only the last 90 days are available. Earlier versions did not save days
+with zero visits. Recording is optional and local; see
+[distraction alerts](DISTRACTION_ALERTS.md). These estimates do not measure
+concentration or affect study time, rewards or the timer.
 
 ## Study consistency
 

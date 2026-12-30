@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.amkumirab.solostudying.domain.insights.DistractionPeriodTotal
 import com.amkumirab.solostudying.domain.insights.MatchedDistractionChange
+import com.amkumirab.solostudying.domain.insights.MonthlyStudyPeriod
 import com.amkumirab.solostudying.domain.insights.WeeklyStudyPeriod
 import com.amkumirab.solostudying.domain.session.DistractionTally
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -122,5 +124,26 @@ class DistractionHistoryStoreTest {
         val period = WeeklyStudyPeriod(expired, day, expired, ZoneOffset.UTC)
         assertNull(store.weeklyReport(period, day).selected)
         assertFalse(store.hasData(day))
+    }
+
+    @Test fun `month navigation respects the retention boundary without changing saved history`() {
+        val firstRetained = day.minusDays(89)
+        val expired = firstRetained.minusDays(1)
+        val prefs = context.getSharedPreferences("solo_studying_distraction_history", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("day_${expired.toEpochDay()}", """{"video":[4,5000]}""")
+            .putString("day_${firstRetained.toEpochDay()}", "{}")
+            .putString("day_${firstRetained.plusDays(1).toEpochDay()}", "invalid")
+            .apply()
+        val before = prefs.all
+        val period = MonthlyStudyPeriod(YearMonth.from(firstRetained), day, expired, ZoneOffset.UTC)
+        val store = DistractionHistoryStore(context)
+        val report = store.monthlyReport(period, day)
+
+        assertEquals(firstRetained, report.days.single().date)
+        assertEquals(DistractionPeriodTotal(DistractionTally(), 1), report.selected)
+        assertNull(report.previous)
+        assertNull(report.change)
+        assertEquals(before, prefs.all)
     }
 }

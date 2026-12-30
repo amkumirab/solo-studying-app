@@ -98,6 +98,8 @@ Open **Study report** in the same section and choose **Week**, **Month**, or
 **Year** to compare recorded time with the previous period. **Study consistency**
 shows how often you studied and how often you met your daily targets.
 Choose **Compare periods** for a side-by-side look at matching dates.
+If you record distraction statistics, **Week** and **Month** also show
+detected visits and estimated time by day under **Show daily distractions**.
 The yearly view breaks down study time by month. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
 
 Choose **7 days**, **30 days**, or **All time** in **Study Insights**, then open

@@ -46,7 +46,8 @@ class WeeklyStudyReportUiTest {
         rule.onNodeWithTag("weekly_study_previous_total").assertTextEquals("40m · 1 active day")
         rule.onNodeWithText("20m less than the previous week").assertExists()
         rule.onNodeWithText("No saved plan for this week.").assertExists()
-        rule.onNodeWithText("No monitored sessions in either period.").assertExists()
+        rule.onNodeWithText("No saved distraction data for these dates.").assertExists()
+        rule.onNodeWithText("Show daily distractions").assertDoesNotExist()
         rule.onNodeWithText("Show daily plan").assertDoesNotExist()
         rule.onNodeWithTag("weekly_study_day_$today").assertExists()
         rule.onNodeWithTag("weekly_study_day_${today.plusDays(1)}").assertDoesNotExist()
@@ -80,8 +81,13 @@ class WeeklyStudyReportUiTest {
         rule.setContent { SoloStudyingTheme { WeeklyStudyReportContent(report, targets, {}) } }
 
         rule.onNodeWithText("Selected week: 0 detected visits · 0s estimated · 1 day with data").assertExists()
-        rule.onNodeWithText("Previous week: no monitored sessions").assertExists()
+        rule.onNodeWithText("Previous week: no saved data").assertExists()
         rule.onNodeWithText("Not enough data on matching weekdays to compare.").assertExists()
+        rule.onNodeWithText("Show daily distractions").performScrollTo().performClick()
+        rule.onNodeWithTag("distraction_day_$today", useUnmergedTree = true).assertTextEquals("0 visits · 0s")
+        rule.onNodeWithTag("distraction_day_${today.minusWeeks(1)}", useUnmergedTree = true).assertTextEquals("No data")
+        rule.onNodeWithText("Hide daily distractions").performClick()
+        rule.onNodeWithTag("distraction_day_$today", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

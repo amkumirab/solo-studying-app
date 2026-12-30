@@ -189,7 +189,10 @@ class StatusViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun monthlyStudyReport(month: YearMonth?) = sessionPeriod.flatMapLatest { period ->
         repository.monthlyStudyReport(month, period.today, period.zoneId)
-    }.flowOn(insightDispatcher)
+            .combine(distractionHistory.observeSavedDays()) { report, _ ->
+                report.copy(distractions = distractionHistory.monthlyReport(report.period, period.today))
+            }
+    }.distinctUntilChanged().flowOn(insightDispatcher)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     internal fun yearlyStudyReport(year: Int?) = sessionPeriod.flatMapLatest { period ->

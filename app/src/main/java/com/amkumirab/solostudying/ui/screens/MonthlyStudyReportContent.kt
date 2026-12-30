@@ -96,6 +96,8 @@ internal fun MonthlyStudyReportContent(
         val consistency = remember(report, weekdayTargets) { report.consistency(weekdayTargets) }
         StudyConsistencyContent(consistency, dates)
         HorizontalDivider()
+        DistractionTrendContent(report.distractions, DistractionInterval.Month, month.atDay(1))
+        HorizontalDivider()
         Text("Daily breakdown", color = TextWhite, style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.semantics { heading() })
         if (hasUnmatchedDates) {

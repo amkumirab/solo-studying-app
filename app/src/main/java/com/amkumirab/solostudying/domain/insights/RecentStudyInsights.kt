@@ -49,10 +49,10 @@ internal fun calculateRecentStudyInsights(
     var sessionCount = 0
     var xp = 0L
     var gold = 0L
-    var previousSeconds = 0L
+    val previousDailyTotals = mutableMapOf<Long, Long>()
     for (group in groups) {
         if (group.dayStart < period.currentStart) {
-            previousSeconds += group.studySeconds
+            previousDailyTotals[group.dayStart] = (previousDailyTotals[group.dayStart] ?: 0L) + group.studySeconds
             continue
         }
         val subject = insightSubject(group.bossName, group.isFreeStudy)
@@ -73,14 +73,13 @@ internal fun calculateRecentStudyInsights(
     return summarizeStudyInsights(
         range = period.range,
         buckets = buckets,
-        totalStudySeconds = dailyTotals.values.sum(),
+        dailyTotals = dailyTotals,
+        previousDailyTotals = previousDailyTotals,
         sessionCount = sessionCount,
         totalXp = xp.toInt(),
         totalGold = gold.toInt(),
         targetSeconds = buckets.sumOf { it.targetSeconds },
-        bestDay = dailyTotals.maxByOrNull { it.value },
         topSubject = subjectTotals.maxByOrNull { it.value },
-        previousSeconds = previousSeconds,
         timeZone = timeZone,
         locale = locale,
     )

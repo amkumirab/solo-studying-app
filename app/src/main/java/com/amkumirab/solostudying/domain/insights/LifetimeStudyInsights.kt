@@ -75,14 +75,13 @@ internal fun calculateLifetimeStudyInsights(
     return summarizeStudyInsights(
         range = InsightRange.AllTime,
         buckets = buckets,
-        totalStudySeconds = dailyTotals.values.sum(),
+        dailyTotals = dailyTotals,
+        previousDailyTotals = null,
         sessionCount = sessionCount,
         totalXp = xp.toInt(),
         totalGold = gold.toInt(),
         targetSeconds = sumDailyTargets(history.rangeStart, history.endExclusive, targets, timeZone),
-        bestDay = dailyTotals.maxByOrNull { it.value },
         topSubject = subjectTotals.maxByOrNull { it.value },
-        previousSeconds = null,
         timeZone = timeZone,
         locale = locale,
     )

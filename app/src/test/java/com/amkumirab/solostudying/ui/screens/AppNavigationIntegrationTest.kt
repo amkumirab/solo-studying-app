@@ -193,19 +193,25 @@ class AppNavigationIntegrationTest {
             dao.insertSession(session("History", 60, 75))
         }
         rule.setContent { SoloStudyingTheme { StudyInsightsSection(UserProfileEntity(), viewModel.statusViewModel) } }
-        fun waitForSubject(text: String) = rule.waitUntil(10_000) {
+        fun waitForInsight(text: String) = rule.waitUntil(10_000) {
             rule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
 
-        waitForSubject("Top subject: Physics · 20m")
+        waitForInsight("Top subject: Physics · 20m")
+        runBlocking { dao.insertSession(session("Math", 10, 7)) }
+        waitForInsight("10m more than the previous 7 days (+100%)")
         rule.onNodeWithTag("insights_range_Last30Days").performClick().assertIsSelected()
-        waitForSubject("Top subject: Engineering · 30m")
+        waitForInsight("Top subject: Engineering · 30m")
+        waitForInsight("Per active day: 20m")
         runBlocking { dao.insertSession(session("Physics", 15, 0)) }
-        waitForSubject("Top subject: Physics · 35m")
+        waitForInsight("Top subject: Physics · 35m")
+        waitForInsight("Per active day: 25m")
         rule.onNodeWithTag("insights_range_AllTime").performClick().assertIsSelected()
-        waitForSubject("Top subject: History · 1h")
+        waitForInsight("Top subject: History · 1h")
+        waitForInsight("Active days: 4")
         runBlocking { dao.insertSession(session("Databases", 90, 150)) }
-        waitForSubject("Top subject: Databases · 1h 30m")
+        waitForInsight("Top subject: Databases · 1h 30m")
+        waitForInsight("Active days: 5")
     }
 
     @Test fun `study patterns follow the selected range and refresh when another session is saved`() {

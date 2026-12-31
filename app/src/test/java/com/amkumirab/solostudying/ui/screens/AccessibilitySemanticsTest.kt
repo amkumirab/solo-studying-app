@@ -631,7 +631,7 @@ class AccessibilitySemanticsTest {
         composeRule.onNodeWithTag("study_insights_card").assertExists()
         composeRule.onNodeWithTag("insights_range_Last7Days").assertIsSelected()
         composeRule.onNodeWithTag("insights_chart")
-            .assertContentDescriptionEquals("7 focus periods. 10 percent of target completed")
+            .assertContentDescriptionEquals("7 days of study history. 10 percent of target completed")
 
         composeRule.onNodeWithTag("insights_range_AllTime").performClick().assertIsSelected()
         composeRule.onNodeWithText("Top subject: Physics · 30m").assertExists()

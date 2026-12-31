@@ -87,6 +87,25 @@ February 29 stays in its own year's summary. On matching dates the number
 of daily goals can differ, since the weekdays can differ. The button appears
 once there are matching dates in your history.
 
+## Study Insights recap
+
+The **Study Insights** card uses rolling windows, not the calendar periods in
+**Study report**. **7 days** and **30 days** include today and compare with
+the preceding 7 or 30 local dates. Today's time can still change. **All time**
+uses the full saved history through today without a comparison.
+
+An active day is a date with positive recorded time. For example, going from
+2 hours on 2 days to 2 hours 30 minutes on 3 days adds 30 minutes (+25%),
+while the average per active day falls from 1 hour to 50 minutes. Several
+sessions on the same day count as one active day. **Per session** divides
+the total by saved sessions instead.
+
+The card only shows a percentage change when both periods have recorded
+time. It omits percentages that would round a difference to zero or a
+partial decrease to 100%. The chart's target percentage compares total
+time with the sum of daily targets, not the number of daily goals met.
+These numbers describe saved study time, not attention or productivity.
+
 ## Study patterns
 
 In **Profile → Overview → Study Insights**, select a range and open **Patterns**.

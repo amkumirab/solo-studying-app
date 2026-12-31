@@ -19,10 +19,15 @@ data class InsightBucket(
     val targetSeconds: Long,
 )
 
+data class StudyActivity(val seconds: Long, val activeDays: Int) {
+    val secondsPerActiveDay = if (activeDays > 0) seconds / activeDays else null
+}
+
 data class StudyInsights(
     val range: InsightRange,
     val buckets: List<InsightBucket>,
-    val totalStudySeconds: Long,
+    val activity: StudyActivity,
+    val previousActivity: StudyActivity?,
     val sessionCount: Int,
     val totalXp: Int,
     val totalGold: Int,
@@ -33,8 +38,12 @@ data class StudyInsights(
     val bestDaySeconds: Long,
     val topSubject: String?,
     val topSubjectSeconds: Long,
-    val comparisonPercent: Int?,
-)
+) {
+    val totalStudySeconds = activity.seconds
+    val comparisonPercent = previousActivity?.seconds?.takeIf { it > 0L }?.let {
+        (((totalStudySeconds - it).toDouble() / it) * 100.0).roundToInt()
+    }
+}
 
 fun calculateStudyInsights(
     sessions: List<StudySessionEntity>,
@@ -76,7 +85,6 @@ fun calculateStudyInsights(
         )
     }
 
-    val totalStudySeconds = rangeSessions.sumOf { it.durationSeconds }
     val targetSeconds = sumDailyTargets(
         startMillis = rangeStart,
         endExclusiveMillis = periodEnd,
@@ -86,24 +94,24 @@ fun calculateStudyInsights(
     val subjectTotals = rangeSessions.groupBy { insightSubject(it.bossName, it.isFreeStudy) }
         .mapValues { (_, records) -> records.sumOf { it.durationSeconds } }
 
-    val previousSeconds = range.dayCount?.let { days ->
+    val previousDailyTotals = range.dayCount?.let { days ->
         val previousStart = addDays(rangeStart, -days, timeZone)
         sessions
             .filter { it.timestamp in previousStart until rangeStart }
-            .sumOf { it.durationSeconds }
+            .groupBy { startOfDay(it.timestamp, timeZone) }
+            .mapValues { (_, records) -> records.sumOf { it.durationSeconds } }
     }
 
     return summarizeStudyInsights(
         range = range,
         buckets = buckets,
-        totalStudySeconds = totalStudySeconds,
+        dailyTotals = dailyTotals,
+        previousDailyTotals = previousDailyTotals,
         sessionCount = rangeSessions.size,
         totalXp = rangeSessions.sumOf { it.xpEarned },
         totalGold = rangeSessions.sumOf { it.goldEarned },
         targetSeconds = targetSeconds,
-        bestDay = dailyTotals.maxByOrNull { it.value },
         topSubject = subjectTotals.maxByOrNull { it.value },
-        previousSeconds = previousSeconds,
         timeZone = timeZone,
         locale = locale,
     )
@@ -112,24 +120,24 @@ fun calculateStudyInsights(
 internal fun summarizeStudyInsights(
     range: InsightRange,
     buckets: List<InsightBucket>,
-    totalStudySeconds: Long,
+    dailyTotals: Map<Long, Long>,
+    previousDailyTotals: Map<Long, Long>?,
     sessionCount: Int,
     totalXp: Int,
     totalGold: Int,
     targetSeconds: Long,
-    bestDay: Map.Entry<Long, Long>?,
     topSubject: Map.Entry<String, Long>?,
-    previousSeconds: Long?,
     timeZone: TimeZone,
     locale: Locale,
 ): StudyInsights {
-    val comparisonPercent = previousSeconds?.takeIf { it > 0L }?.let {
-        (((totalStudySeconds - it).toDouble() / it) * 100.0).roundToInt()
-    }
+    val activity = dailyTotals.studyActivity()
+    val totalStudySeconds = activity.seconds
+    val bestDay = dailyTotals.maxByOrNull { it.value }
     return StudyInsights(
         range = range,
         buckets = buckets,
-        totalStudySeconds = totalStudySeconds,
+        activity = activity,
+        previousActivity = previousDailyTotals?.studyActivity(),
         sessionCount = sessionCount,
         totalXp = totalXp,
         totalGold = totalGold,
@@ -145,9 +153,10 @@ internal fun summarizeStudyInsights(
         bestDaySeconds = bestDay?.value ?: 0L,
         topSubject = topSubject?.key,
         topSubjectSeconds = topSubject?.value ?: 0L,
-        comparisonPercent = comparisonPercent,
     )
 }
+
+private fun Map<Long, Long>.studyActivity() = StudyActivity(values.sum(), values.count { it > 0 })
 
 private fun buildDailyBuckets(
     rangeStart: Long,

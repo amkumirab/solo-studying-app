@@ -53,6 +53,8 @@ class LifetimeStudyInsightsSqlTest {
             assertEquals(legacy(stored, now), insight)
             assertEquals("Math", insight.topSubject)
             assertEquals(8, insight.buckets.size)
+            assertEquals(5, insight.activity.activeDays)
+            assertEquals(300L, insight.activity.secondsPerActiveDay)
             assertEquals(0L, insight.buckets[4].studySeconds)
             assertTrue(history.groups.any { it.sessionCount == 10 })
             assertEquals(stored, repository.allSessions.first())

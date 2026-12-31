@@ -47,6 +47,8 @@ class RecentStudyInsightsSqlTest {
                     session(today - 1, "\u2003", 60, isFree = true),
                     session(today - 2, null, 30),
                     session(lastWeek, "Previous week", 200),
+                    session(lastWeek, "Another course", 120),
+                    session(startOf(day.minusDays(8)), "No recorded time", 0),
                     session(lastMonth, "Previous month", 150),
                     session(startOf(day.minusDays(59)), "First at comparison boundary", 45),
                     session(startOf(day.minusDays(59)) - 1, "Too old", 10_000),
@@ -60,9 +62,15 @@ class RecentStudyInsightsSqlTest {
                     val period = RecentInsightPeriod(range, day, zone)
                     val rows = repository.recentInsightGroups(period).first()
                     assertTrue("Expected several practices to share a summary", rows.any { it.sessionCount >= 24 })
+                    val summary = calculateRecentStudyInsights(period, rows, targets, Locale.US)
+                    if (range == InsightRange.Last7Days) {
+                        assertEquals(2, summary.activity.activeDays)
+                        assertEquals(1, summary.previousActivity?.activeDays)
+                        assertEquals(320L, summary.previousActivity?.secondsPerActiveDay)
+                    }
                     assertEquals(
                         calculateStudyInsights(all, range, targets, today, TimeZone.getTimeZone(zone.id), Locale.US),
-                        calculateRecentStudyInsights(period, rows, targets, Locale.US),
+                        summary,
                     )
                 }
             }

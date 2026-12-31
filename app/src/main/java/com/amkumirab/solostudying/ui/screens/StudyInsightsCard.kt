@@ -66,7 +66,6 @@ import com.amkumirab.solostudying.ui.theme.TextMuted
 import com.amkumirab.solostudying.ui.theme.TextWhite
 import com.amkumirab.solostudying.ui.viewmodel.StatusViewModel
 import kotlinx.coroutines.flow.Flow
-import kotlin.math.roundToInt
 
 private enum class StudyInsightsDetail { Calendar, Report }
 
@@ -154,7 +153,7 @@ internal fun StudyInsightsCard(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(
-                    text = "Focus patterns and progress against your schedule",
+                    text = "Recorded study time and progress toward your targets",
                     color = TextMuted,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -229,17 +228,8 @@ internal fun StudyInsightsCard(
                     Spacer(Modifier.height(14.dp))
                     InsightMetrics(insights = insights)
 
-                    if (insights.sessionCount == 0) {
-                        Text(
-                            text = "No study sessions in this range yet.",
-                            color = TextMuted,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
-                        )
-                    } else {
-                        Spacer(Modifier.height(14.dp))
-                        InsightHighlights(insights = insights)
-                    }
+                    Spacer(Modifier.height(14.dp))
+                    InsightHighlights(insights = insights)
                 }
                 if (onOpenProgress != null) {
                     TextButton(
@@ -256,10 +246,26 @@ internal fun StudyInsightsCard(
 
 @Composable
 private fun InsightChart(insights: StudyInsights) {
+    val percent = insights.targetCompletionPercent
+    val hasTarget = insights.targetSeconds > 0
+    val metTarget = hasTarget && insights.totalStudySeconds >= insights.targetSeconds
+    val (targetLabel, targetDescription) = when {
+        !hasTarget -> "NO TARGET SET" to "No target set"
+        percent == 0 && insights.totalStudySeconds > 0 ->
+            "<1% OF TARGET" to "Less than 1 percent of target completed"
+        percent == 100 && !metTarget ->
+            ">99% OF TARGET" to "Over 99 percent of target completed"
+        else -> "$percent% OF TARGET" to "$percent percent of target completed"
+    }
     val chartDescription = if (insights.buckets.isEmpty()) {
         "No chart data"
     } else {
-        "${insights.buckets.size} focus periods. ${insights.targetCompletionPercent} percent of target completed"
+        val unit = when {
+            insights.range != InsightRange.AllTime -> "days"
+            insights.buckets.size == 1 -> "month"
+            else -> "months"
+        }
+        "${insights.buckets.size} $unit of study history. $targetDescription"
     }
 
     Column {
@@ -268,10 +274,14 @@ private fun InsightChart(insights: StudyInsights) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("FOCUS CHART", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 11.sp)
+            Text("STUDY TIME", color = TextWhite, fontWeight = FontWeight.Black, fontSize = 11.sp)
             Text(
-                "${insights.targetCompletionPercent}% OF TARGET",
-                color = if (insights.targetCompletionPercent >= 100) RpgEmerald else RpgGold,
+                targetLabel,
+                color = when {
+                    !hasTarget -> TextMuted
+                    metTarget -> RpgEmerald
+                    else -> RpgGold
+                },
                 fontWeight = FontWeight.Bold,
                 fontSize = 10.sp,
             )
@@ -297,21 +307,25 @@ private fun InsightChart(insights: StudyInsights) {
 private fun InsightBar(bucket: InsightBucket) {
     val target = bucket.targetSeconds.coerceAtLeast(1L)
     val progress = (bucket.studySeconds.toFloat() / target).coerceIn(0f, 1f)
-    val minutes = (bucket.studySeconds / 60L).toInt()
-    val targetMinutes = (bucket.targetSeconds / 60L).toInt()
+    val minutes = bucket.studySeconds / 60L
+    val targetLabel = if (bucket.targetSeconds > 0) "${bucket.targetSeconds / 60L} minute target" else "no target"
     val metTarget = bucket.targetSeconds > 0L && bucket.studySeconds >= bucket.targetSeconds
 
     Column(
         modifier = Modifier
             .width(38.dp)
             .semantics {
-                contentDescription = "${bucket.label}: $minutes minutes studied, $targetMinutes minute target"
+                contentDescription = "${bucket.label}: ${formatRecordedStudyDuration(bucket.studySeconds)} studied, $targetLabel"
             },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = if (minutes > 0) "${minutes}m" else "–",
-            color = if (minutes > 0) TextWhite else TextMuted,
+            text = when {
+                minutes > 0 -> "${minutes}m"
+                bucket.studySeconds > 0 -> "${bucket.studySeconds}s"
+                else -> "–"
+            },
+            color = if (bucket.studySeconds > 0) TextWhite else TextMuted,
             fontSize = 9.sp,
             maxLines = 1,
         )
@@ -350,7 +364,7 @@ private fun InsightMetrics(insights: StudyInsights) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        InsightMetric("FOCUS", formatInsightDuration(insights.totalStudySeconds), Modifier.weight(1f))
+        InsightMetric("TOTAL", formatRecordedStudyDuration(insights.totalStudySeconds), Modifier.weight(1f))
         InsightMetric("SESSIONS", insights.sessionCount.toString(), Modifier.weight(1f))
     }
     Spacer(Modifier.height(8.dp))
@@ -358,7 +372,7 @@ private fun InsightMetrics(insights: StudyInsights) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        InsightMetric("AVERAGE", formatInsightDuration(insights.averageSessionSeconds), Modifier.weight(1f))
+        InsightMetric("PER SESSION", formatRecordedStudyDuration(insights.averageSessionSeconds), Modifier.weight(1f))
         InsightMetric("LOOT", "+${insights.totalXp} XP / +${insights.totalGold} G", Modifier.weight(1f))
     }
 }
@@ -384,30 +398,44 @@ private fun InsightMetric(label: String, value: String, modifier: Modifier = Mod
 
 @Composable
 private fun InsightHighlights(insights: StudyInsights) {
-    val comparisonText = when {
-        insights.range == InsightRange.AllTime -> "Lifetime study overview"
-        insights.comparisonPercent == null -> "No activity in the previous period"
-        insights.comparisonPercent >= 0 -> "${insights.comparisonPercent}% more focus than the previous period"
-        else -> "${-insights.comparisonPercent}% less focus than the previous period"
-    }
-    val comparisonColor = when {
-        insights.comparisonPercent == null -> TextMuted
-        insights.comparisonPercent >= 0 -> RpgEmerald
-        else -> RpgGold
-    }
-
+    val current = insights.activity
+    val previous = insights.previousActivity?.takeIf { it.activeDays > 0 }
+    val days = insights.range.dayCount
+    val detail = MaterialTheme.typography.bodySmall
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Default.AutoGraph, contentDescription = null, tint = comparisonColor)
-            Spacer(Modifier.width(8.dp))
-            Text(comparisonText, color = comparisonColor, fontWeight = FontWeight.Bold)
+        if (current.activeDays == 0) {
+            if (days != null && previous != null) {
+                Text("No study time recorded in the last $days days.", color = TextMuted, style = detail)
+                val unit = if (previous.activeDays == 1) "active day" else "active days"
+                Text("Previous $days days: ${formatRecordedStudyDuration(previous.seconds)} · ${previous.activeDays} $unit",
+                    color = TextWhite, style = detail)
+            } else {
+                Text("No study time recorded in this range.", color = TextMuted, style = detail)
+            }
+            return@Column
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (days != null && previous != null) {
+                Text(studyTimeChange(current.seconds - previous.seconds, insights.comparisonPercent, days),
+                    color = NeonBlueAccent, style = MaterialTheme.typography.titleSmall)
+            } else if (days != null) {
+                Text("No study time recorded in the previous $days days.", color = TextMuted, style = detail)
+            }
+            val priorDays = previous?.let { " (previously ${it.activeDays})" }.orEmpty()
+            Text("Active days: ${current.activeDays}$priorDays", color = TextWhite, style = detail)
+            current.secondsPerActiveDay?.let { seconds ->
+                val priorTime = previous?.secondsPerActiveDay?.let {
+                    " (previously ${formatRecordedStudyDuration(it)})"
+                }.orEmpty()
+                Text("Per active day: ${formatRecordedStudyDuration(seconds)}$priorTime", color = TextMuted, style = detail)
+            }
         }
         insights.bestDayLabel?.let { label ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.EmojiEvents, contentDescription = null, tint = RpgGold)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Best day: $label · ${formatInsightDuration(insights.bestDaySeconds)}",
+                    "Peak day: $label · ${formatRecordedStudyDuration(insights.bestDaySeconds)}",
                     color = TextWhite,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -418,7 +446,7 @@ private fun InsightHighlights(insights: StudyInsights) {
                 Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = NeonBlueAccent)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "Top subject: $subject · ${formatInsightDuration(insights.topSubjectSeconds)}",
+                    "Top subject: $subject · ${formatRecordedStudyDuration(insights.topSubjectSeconds)}",
                     color = TextWhite,
                     style = MaterialTheme.typography.bodySmall,
                     maxLines = 2,
@@ -429,10 +457,16 @@ private fun InsightHighlights(insights: StudyInsights) {
     }
 }
 
-private fun formatInsightDuration(seconds: Long): String {
-    val minutes = (seconds.coerceAtLeast(0L) / 60.0).roundToInt()
-    if (minutes < 60) return "${minutes}m"
-    val hours = minutes / 60
-    val remainingMinutes = minutes % 60
-    return if (remainingMinutes == 0) "${hours}h" else "${hours}h ${remainingMinutes}m"
+private fun studyTimeChange(seconds: Long, percent: Int?, days: Int): String {
+    val change = when {
+        seconds > 0 -> "${formatRecordedStudyDuration(seconds)} more than"
+        seconds < 0 -> "${formatRecordedStudyDuration(-seconds)} less than"
+        else -> "Same study time as"
+    }
+    val suffix = when {
+        percent == null || percent == 0 || percent == -100 -> ""
+        percent > 0 -> " (+$percent%)"
+        else -> " ($percent%)"
+    }
+    return "$change the previous $days days$suffix"
 }

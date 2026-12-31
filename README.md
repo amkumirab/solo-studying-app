@@ -102,9 +102,10 @@ If you record distraction statistics, **Week** and **Month** also show
 detected visits and estimated time by day under **Show daily distractions**.
 The yearly view breaks down study time by month. See [study reports](docs/WEEKLY_STUDY_ANALYTICS.md).
 
-Choose **7 days**, **30 days**, or **All time** in **Study Insights**, then open
-**Patterns** to see which weekdays account for the most recorded time and
-when you save the most sessions.
+In **Study Insights**, choose **7 days** or **30 days** to compare recorded
+time, active days and time per active day with the previous period. **All time**
+summarizes your full history. Open **Patterns** to see which weekdays account
+for the most recorded time and when you save the most sessions.
 
 Open **Subjects & skills** at the bottom of the same card to compare study
 time by subject, check the time left on a goal, or see which skills are

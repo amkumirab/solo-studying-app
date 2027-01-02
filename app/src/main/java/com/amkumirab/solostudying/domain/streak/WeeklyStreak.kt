@@ -9,6 +9,7 @@ import java.time.ZoneId
 
 enum class WeeklyStreakDayState {
     Completed,
+    Protected,
     Missed,
     Today,
     Upcoming,
@@ -69,6 +70,7 @@ fun buildWeeklyStreakSnapshot(
         val studiedSeconds = studiedSecondsByDate[date] ?: 0L
         val targetSeconds = targetMinutes * 60L
         val state = when {
+            date < today && profile.lastProtectedDate == date.toString() -> WeeklyStreakDayState.Protected
             targetMinutes == 0 -> WeeklyStreakDayState.Rest
             date > today -> WeeklyStreakDayState.Upcoming
             studiedSeconds >= targetSeconds -> WeeklyStreakDayState.Completed
@@ -94,6 +96,7 @@ fun buildWeeklyStreakSnapshot(
         } else {
             "$remainingMinutes min to begin your streak"
         }
+        WeeklyStreakDayState.Protected,
         WeeklyStreakDayState.Missed,
         WeeklyStreakDayState.Upcoming,
         -> "Your next mission is waiting"
@@ -102,7 +105,7 @@ fun buildWeeklyStreakSnapshot(
     return WeeklyStreakSnapshot(
         isReady = true,
         streakDays = profile.currentStreak.coerceAtLeast(0),
-        message = message,
+        message = if (profile.dateToProtect(today) != null) "Finish a session today to save your streak" else message,
         days = days,
     )
 }

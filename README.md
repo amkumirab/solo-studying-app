@@ -61,6 +61,7 @@ page organization have since changed; these are not screenshots of the latest bu
 - Weekly, monthly, yearly, and lifetime study insights with goal and period comparisons
 - Independent skill progression based on focused time
 - Custom real-life rewards purchased with earned gold
+- [Streak Freeze](docs/STREAK_FREEZE.md) to bridge one missed day without adding study time
 - Streaks, level progression, and recovery challenges
 - Configurable local reminders based on schedule and current progress
 - Low-latency sci-fi interface sounds for study and progression feedback

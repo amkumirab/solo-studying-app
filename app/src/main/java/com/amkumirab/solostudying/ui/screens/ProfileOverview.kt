@@ -158,6 +158,14 @@ internal fun LazyListScope.profileOverview(
                         }
                     }
                 }
+                if (nonNullProfile.streakFreezePurchasedOn != null) {
+                    Text("Streak Freeze ready", Modifier.padding(top = 8.dp),
+                        color = NeonBlueAccent, style = MaterialTheme.typography.labelLarge)
+                }
+                nonNullProfile.lastProtectedDate?.let { date ->
+                    Text("Last protected: $date", Modifier.padding(top = 8.dp),
+                        color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                }
             }
         }
     }

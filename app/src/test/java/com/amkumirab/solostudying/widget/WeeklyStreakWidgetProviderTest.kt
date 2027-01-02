@@ -6,6 +6,8 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.amkumirab.solostudying.R
+import com.amkumirab.solostudying.data.entity.UserProfileEntity
+import com.amkumirab.solostudying.domain.streak.buildWeeklyStreakSnapshot
 import com.amkumirab.solostudying.domain.streak.WeeklyStreakDay
 import com.amkumirab.solostudying.domain.streak.WeeklyStreakDayState
 import com.amkumirab.solostudying.domain.streak.WeeklyStreakSnapshot
@@ -20,6 +22,18 @@ import java.time.LocalDate
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class WeeklyStreakWidgetProviderTest {
+
+    @Test fun `a protected date shows a snowflake without claiming a completed target`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val snapshot = buildWeeklyStreakSnapshot(
+            UserProfileEntity(hasCompletedOnboarding = true, currentStreak = 4, lastProtectedDate = "2026-09-14"),
+            emptyList(), LocalDate.of(2026, 9, 15),
+        )
+        val root = WeeklyStreakWidgetProvider.createRemoteViews(context, snapshot).apply(context, FrameLayout(context))
+        val monday = root.findViewById<TextView>(R.id.streak_day_status_1)
+        assertEquals("❄", monday.text)
+        assertEquals("Monday, streak protected, 0 of 45 minutes", monday.contentDescription)
+    }
 
     @Test
     fun `remote views render streak message week states and companion`() {

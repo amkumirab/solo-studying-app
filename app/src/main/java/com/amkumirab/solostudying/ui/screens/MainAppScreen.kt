@@ -337,11 +337,15 @@ fun MainAppScreen(viewModel: SoloStudyingViewModel) {
                             )
                         }
                     }
-                    Tab.Shop -> RewardShopDestination(
-                        viewModel = viewModel.shopViewModel,
-                        goldBalance = userProfile?.gold ?: 0,
-                        onCreateReward = { showCreateRewardDialog = true },
-                    )
+                    Tab.Shop -> {
+                        val period by viewModel.statusViewModel.currentPeriod.collectAsStateWithLifecycle()
+                        RewardShopDestination(
+                            viewModel = viewModel.shopViewModel,
+                            profile = userProfile,
+                            today = period.today,
+                            onCreateReward = { showCreateRewardDialog = true },
+                        )
+                    }
                     Tab.Stats -> ProfileDestination(
                         profile = userProfile,
                         section = profileSection,

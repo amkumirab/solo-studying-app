@@ -290,6 +290,53 @@ class AppNavigationIntegrationTest {
         rule.onNodeWithTag("study_progress_dialog").assertDoesNotExist()
     }
 
+    @Test fun `freeze purchase needs confirmation and updates rewards and profile together`() {
+        val dao = database.soloStudyingDao()
+        val original = runBlocking {
+            checkNotNull(dao.getProfileSync()).copy(gold = 250).also { dao.insertOrUpdateProfile(it) }
+        }
+        rule.setContent { SoloStudyingTheme { MainAppScreen(viewModel) } }
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("bottom_nav_shop").performClick()
+        val buy = rule.onNodeWithTag("streak_freeze_offer")
+        buy.performScrollTo().assertIsEnabled().performClick()
+        rule.onNodeWithText("Cancel").performClick()
+        assertEquals(original, runBlocking { dao.getProfileSync() })
+        buy.performClick()
+        rule.onNodeWithText("Spend 120 Gold").performClick()
+        rule.waitUntil(10_000) { rule.onAllNodesWithText("1 / 1 ready").fetchSemanticsNodes().isNotEmpty() }
+        buy.assertDoesNotExist()
+        val saved = runBlocking { checkNotNull(dao.getProfileSync()) }
+        assertEquals(original.copy(gold = 130, streakFreezePurchasedOn = java.time.LocalDate.now().toString()), saved)
+        rule.onNodeWithTag("bottom_nav_stats").performClick()
+        rule.onNodeWithText("Streak Freeze ready").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `shop shows a gold shortfall and a protected date separately at larger font size`() {
+        val dao = database.soloStudyingDao()
+        val yesterday = java.time.LocalDate.now().minusDays(1)
+        rule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.4f)) {
+                SoloStudyingTheme { MainAppScreen(viewModel) }
+            }
+        }
+        rule.waitUntil(10_000) { rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("bottom_nav_shop").performClick()
+        rule.onNodeWithText("Need 20 more Gold").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("streak_freeze_offer").assertIsNotEnabled()
+        runBlocking {
+            val updated = checkNotNull(dao.getProfileSync()).copy(gold = 300, lastProtectedDate = yesterday.toString())
+            dao.insertOrUpdateProfile(updated)
+        }
+        val available = "Available again on ${yesterday.plusDays(7)}"
+        rule.waitUntil(10_000) { rule.onAllNodesWithText(available).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText(available).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithTag("streak_freeze_offer").assertDoesNotExist()
+        rule.onNodeWithTag("bottom_nav_stats").performClick()
+        rule.onNodeWithText("Last protected: $yesterday").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun `rewards refresh after a change made while another tab is visible`() {
         rule.setContent { SoloStudyingTheme { MainAppScreen(viewModel) } }
         rule.waitUntil(10_000) { rule.onAllNodesWithTag("daily_tasks_toggle").fetchSemanticsNodes().isNotEmpty() }

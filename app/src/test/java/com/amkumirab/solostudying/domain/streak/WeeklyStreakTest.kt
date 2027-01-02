@@ -50,6 +50,14 @@ class WeeklyStreakTest {
         assertEquals(listOf("M", "T", "W", "T", "F", "S", "S"), snapshot.days.map { it.dayLabel })
     }
 
+    @Test fun `returning after a gap prompts for a real completion before protection is spent`() {
+        val returning = profile.copy(lastStudyDate = "2026-09-14", streakFreezePurchasedOn = "2026-09-14")
+        val snapshot = buildWeeklyStreakSnapshot(returning, emptyList(), today, zoneId)
+        assertEquals("Finish a session today to save your streak", snapshot.message)
+        assertEquals(WeeklyStreakDayState.Missed, snapshot.days[1].state)
+        assertEquals(4, snapshot.streakDays)
+    }
+
     @Test
     fun `today is completed only after reaching its configured target`() {
         val snapshot = buildWeeklyStreakSnapshot(

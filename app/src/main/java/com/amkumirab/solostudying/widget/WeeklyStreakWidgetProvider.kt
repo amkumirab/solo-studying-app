@@ -151,6 +151,7 @@ class WeeklyStreakWidgetProvider : AppWidgetProvider() {
 
         private fun dayVisual(state: WeeklyStreakDayState): DayVisual = when (state) {
             WeeklyStreakDayState.Completed -> DayVisual("✓", R.drawable.streak_day_completed)
+            WeeklyStreakDayState.Protected -> DayVisual("❄", R.drawable.streak_day_today)
             WeeklyStreakDayState.Missed -> DayVisual("×", R.drawable.streak_day_missed)
             WeeklyStreakDayState.Today -> DayVisual("•", R.drawable.streak_day_today)
             WeeklyStreakDayState.Upcoming -> DayVisual("", R.drawable.streak_day_upcoming)
@@ -160,6 +161,7 @@ class WeeklyStreakWidgetProvider : AppWidgetProvider() {
         private fun dayContentDescription(day: WeeklyStreakDay): String {
             val state = when (day.state) {
                 WeeklyStreakDayState.Completed -> "target completed"
+                WeeklyStreakDayState.Protected -> "streak protected"
                 WeeklyStreakDayState.Missed -> "target missed"
                 WeeklyStreakDayState.Today -> "today, target in progress"
                 WeeklyStreakDayState.Upcoming -> "upcoming"

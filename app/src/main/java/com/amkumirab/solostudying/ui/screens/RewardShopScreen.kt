@@ -33,11 +33,13 @@ import androidx.compose.ui.window.Dialog
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.ui.theme.*
 import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 @Composable
 internal fun RewardShopDestination(
     viewModel: ShopViewModel,
-    goldBalance: Int,
+    profile: UserProfileEntity?,
+    today: LocalDate,
     onCreateReward: () -> Unit,
 ) {
     val rewards by viewModel.rewards.collectAsStateWithLifecycle()
@@ -45,7 +47,9 @@ internal fun RewardShopDestination(
     ShopTab(
         rewards = rewards,
         balances = balances,
-        goldBalance = goldBalance,
+        profile = profile,
+        today = today,
+        onPurchaseFreeze = viewModel::purchaseStreakFreeze,
         onCreateRewardClicked = onCreateReward,
         onPurchaseReward = viewModel::purchaseReward,
         onUseReward = viewModel::useRewardTime,
@@ -57,12 +61,15 @@ internal fun RewardShopDestination(
 fun ShopTab(
     rewards: List<RewardItemEntity>,
     balances: List<RewardBalanceEntity>,
-    goldBalance: Int,
+    profile: UserProfileEntity?,
+    today: LocalDate,
+    onPurchaseFreeze: ((Boolean) -> Unit) -> Unit,
     onCreateRewardClicked: () -> Unit,
     onPurchaseReward: (RewardItemEntity, (Boolean, String) -> Unit) -> Unit,
     onUseReward: (String, Float, (Boolean) -> Unit) -> Unit,
     onDeleteReward: (RewardItemEntity) -> Unit
 ) {
+    val goldBalance = profile?.gold ?: 0
     var shopToastMessage by remember { mutableStateOf<String?>(null) }
     var shopToastSuccess by remember { mutableStateOf(true) }
 
@@ -254,6 +261,19 @@ fun ShopTab(
                     ),
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
+            }
+
+            if (profile != null) {
+                item(key = "streak_freeze") {
+                    StreakFreezeCard(profile, today, onPurchase = {
+                        onPurchaseFreeze { purchased ->
+                            if (!purchased) {
+                                shopToastSuccess = false
+                                shopToastMessage = "Purchase unavailable. Check your Gold and freeze status."
+                            }
+                        }
+                    })
+                }
             }
 
             items(rewards) { reward ->

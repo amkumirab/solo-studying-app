@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class ShopViewModel(
     private val repository: SoloStudyingRepository,
@@ -68,6 +69,14 @@ class ShopViewModel(
     fun deleteReward(reward: RewardItemEntity) {
         viewModelScope.launch {
             repository.deleteReward(reward)
+        }
+    }
+
+    internal fun purchaseStreakFreeze(onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val purchased = repository.purchaseStreakFreeze(LocalDate.now())
+            if (purchased) RpgSoundManager.playShopPurchaseSound()
+            onResult(purchased)
         }
     }
 

@@ -28,8 +28,11 @@ are not transferred.
 
 ## Format and safeguards
 
-Version 1 has a format identifier, creation time, portable settings, tables,
-and ID sequence values. Tables and settings use fixed allowlists; table
+Version 2 includes the Streak Freeze purchase date and the last protected
+date in the profile. The app still imports version 1 archives; these have
+no stored freeze or protected date. Both formats contain an identifier,
+creation time, portable settings, tables and ID sequence values.
+Tables and settings use fixed allowlists; table
 columns are ordered alphabetically so upgraded and fresh installations use
 the same layout. The app rejects invalid UTF-8, unknown versions, oversized
 files (over 16 MiB), missing or duplicate records, and invalid foreign keys.

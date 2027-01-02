@@ -11,7 +11,6 @@ import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.StudySessionEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,7 +69,7 @@ class SessionTimestampMigrationTest {
                 assertEquals(listOf(32, 33, 31), dao.getSessionsBetween(1_000L, 3_000L).first().map { it.id })
 
                 val newDb = upgraded.openHelper.writableDatabase
-                assertEquals(16, newDb.version)
+                assertEquals(17, newDb.version)
                 val plan = rangeQueryPlan(newDb)
                 assertTrue(plan.toString(), plan.any {
                     it.contains("SEARCH") && it.contains("index_study_sessions_timestamp")
@@ -125,25 +124,42 @@ class SessionTimestampMigrationTest {
         }
     }
 
+    @Test
+    fun `v16 profiles keep their progress and start without a freeze`() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val filename = "streak-v16.db"
+        context.deleteDatabase(filename)
+        try {
+            createFixture(context, filename, 16).use { fixture ->
+                fixture.writableDatabase.execSQL(
+                    "INSERT INTO user_profile VALUES (1,'River',1,1,6,43,207,4,8,'2026-03-28'," +
+                        "13500,11,2,340,512,300,0,'Mon',45,'Medium','45,0,0,0,0,0,0',0,1,'Mage','Exams','Sage')",
+                )
+            }
+            val upgraded = SoloStudyingDatabase.builderWithMigrations(context, filename).build()
+            try {
+                val profile = checkNotNull(upgraded.soloStudyingDao().getProfileSync())
+                assertEquals(207, profile.gold)
+                assertEquals(4, profile.currentStreak)
+                assertEquals("2026-03-28", profile.lastStudyDate)
+                assertEquals(13_500L, profile.totalStudyTimeSeconds)
+                val db = upgraded.openHelper.readableDatabase
+                assertEquals(17, db.version)
+                db.query("SELECT streakFreezePurchasedOn, lastProtectedDate FROM user_profile").use {
+                    assertTrue(it.moveToFirst() && it.isNull(0) && it.isNull(1))
+                }
+            } finally {
+                upgraded.close()
+            }
+        } finally {
+            context.deleteDatabase(filename)
+        }
+    }
+
     private fun createFixture(context: Context, filename: String, version: Int): SupportSQLiteOpenHelper {
-        val path = "/${SoloStudyingDatabase::class.java.name}/$version.json"
-        val schema = checkNotNull(javaClass.getResourceAsStream(path)) { "Missing released schema: $path" }
-            .bufferedReader().use { JSONObject(it.readText()).getJSONObject("database") }
         val callback = object : SupportSQLiteOpenHelper.Callback(version) {
             override fun onCreate(db: SupportSQLiteDatabase) {
-                val tables = schema.getJSONArray("entities")
-                for (i in 0 until tables.length()) {
-                    val table = tables.getJSONObject(i)
-                    val name = table.getString("tableName")
-                    fun execute(sql: String) = db.execSQL(sql.replace("\${TABLE_NAME}", name))
-                    execute(table.getString("createSql"))
-                    val indices = table.optJSONArray("indices") ?: continue
-                    for (j in 0 until indices.length()) {
-                        execute(indices.getJSONObject(j).getString("createSql"))
-                    }
-                }
-                val setup = schema.getJSONArray("setupQueries")
-                for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+                db.createReleasedTables(version)
             }
 
             override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =

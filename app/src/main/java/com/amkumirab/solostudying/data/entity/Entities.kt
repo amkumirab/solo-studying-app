@@ -112,7 +112,9 @@ data class UserProfileEntity(
     // Onboarding preferences
     val hunterClass: String = "Shadow Monarch", // "Shadow Monarch", "Academic Sage", "Code Crusader", "Creative Mystic"
     val mainGoal: String = "Academic Mastery", // "Conquer Exams", "Learn Coding", "Master a Language", "General Growth"
-    val learningPath: String = "Sage Path" // "Theoretical Sage", "Code Crusader", "Polyglot Ranger", "Creative Mystic"
+    val learningPath: String = "Sage Path", // "Theoretical Sage", "Code Crusader", "Polyglot Ranger", "Creative Mystic"
+    val streakFreezePurchasedOn: String? = null,
+    val lastProtectedDate: String? = null,
 ) {
     fun getTargetMinutesForCalendarDay(calendarDay: Int): Int {
         val index = when (calendarDay) {

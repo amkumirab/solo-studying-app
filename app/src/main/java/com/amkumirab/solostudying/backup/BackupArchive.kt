@@ -14,6 +14,7 @@ import java.io.OutputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
 import java.nio.charset.CodingErrorAction
+import java.time.LocalDate
 
 internal class InvalidBackup(message: String) : IllegalArgumentException(message)
 
@@ -30,7 +31,8 @@ internal data class RestoredArchive(val summary: BackupSummary, val settings: Po
 internal const val MAX_BACKUP_BYTES = 16 * 1024 * 1024
 private const val MAX_BACKUP_ROWS = 160_000
 private const val BACKUP_FORMAT = "solo-studying"
-private const val BACKUP_VERSION = 1L
+private const val BACKUP_VERSION = 2L
+private val freezeDates = setOf("streakFreezePurchasedOn", "lastProtectedDate")
 private const val LAST_SUPPORTED_TIMESTAMP = 4_102_444_800_000L
 
 // Parent tables precede their dependents. Only these tables are portable.
@@ -99,7 +101,8 @@ internal class BackupArchive(private val preferences: BackupPreferences) {
             reader.expectName("format")
             checkBackup(reader.readText(32) == BACKUP_FORMAT, "This is not a Solo Studying backup")
             reader.expectName("version")
-            checkBackup(reader.readInteger(0L..Long.MAX_VALUE) == BACKUP_VERSION, "Unsupported backup version")
+            val version = reader.readInteger(0L..Long.MAX_VALUE)
+            checkBackup(version in 1L..BACKUP_VERSION, "Unsupported backup version")
             reader.expectName("createdAtMillis")
             val createdAt = reader.readInteger(0L..LAST_SUPPORTED_TIMESTAMP)
             reader.expectName("settings")
@@ -111,7 +114,9 @@ internal class BackupArchive(private val preferences: BackupPreferences) {
             val counts = mutableMapOf<String, Int>()
             for (table in archiveTables) {
                 reader.expectName(table)
-                val columns = db.backupColumns(table)
+                val columns = db.backupColumns(table).filterNot {
+                    version == 1L && table == "user_profile" && it.name in freezeDates
+                }
                 val names = columns.joinToString(", ") { it.sqlName }
                 val binders = columns.joinToString(", ") { "?" }
                 reader.beginArray()
@@ -164,7 +169,14 @@ private data class BackupColumn(val name: String, val type: String, val required
             return
         }
         when (type) {
-            "TEXT" -> statement.bindString(index, reader.readText(1_000_000))
+            "TEXT" -> {
+                val value = reader.readText(1_000_000)
+                if (table == "user_profile" && name in freezeDates) {
+                    checkBackup(value.length == 10 && runCatching { LocalDate.parse(value) }.isSuccess,
+                        "Invalid streak protection date")
+                }
+                statement.bindString(index, value)
+            }
             "REAL" -> statement.bindDouble(index, reader.readReal().also {
                 checkBackup(it in -Float.MAX_VALUE.toDouble()..Float.MAX_VALUE.toDouble(), "Invalid decimal")
             })

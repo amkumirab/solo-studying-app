@@ -87,17 +87,6 @@ class DungeonStudyPlanPersistenceTest {
         verifyMigration(12)
 
     private fun verifyMigration(version: Int) = runBlocking {
-        val source = database.openHelper.writableDatabase
-        val schema = mutableListOf<String>()
-        source.query("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND type IN ('table', 'index') ORDER BY type DESC").use { cursor ->
-            while (cursor.moveToNext()) {
-                val name = cursor.getString(0)
-                if (name !in listOf("bosses", "index_bosses_secondGateOfId", "index_bosses_dungeonId",
-                        "index_study_sessions_bossId", "index_study_sessions_timestamp", "pending_backup_settings", "room_master_table",
-                        "android_metadata", "sqlite_sequence") && (version == 12 || name != "dungeons")
-                ) schema += cursor.getString(1)
-            }
-        }
         val name = "dungeon-plan-migration-test.db"
         context.deleteDatabase(name)
         val helper = FrameworkSQLiteOpenHelperFactory().create(
@@ -105,7 +94,8 @@ class DungeonStudyPlanPersistenceTest {
                 object : SupportSQLiteOpenHelper.Callback(version) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         db.execSQL("CREATE TABLE bosses (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, difficulty TEXT NOT NULL, requiredMinutes INTEGER NOT NULL, imagePath TEXT, timeSpentSeconds INTEGER NOT NULL, isCompleted INTEGER NOT NULL, createdAt INTEGER NOT NULL, deadlineDate TEXT, dungeonName TEXT NOT NULL, isRealBoss INTEGER NOT NULL)")
-                        schema.forEach(db::execSQL)
+                        // v13 is the first export. Only bosses and dungeons changed from v11 to v13.
+                        db.createReleasedTables(13, if (version == 11) setOf("bosses", "dungeons") else setOf("bosses"))
                         if (version == 11) db.execSQL("CREATE TABLE dungeons (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, status TEXT NOT NULL, unlockedTitle TEXT NOT NULL)")
                         db.execSQL("INSERT INTO dungeons (id, name, description, status, unlockedTitle) VALUES (7, 'Operating Systems', 'Course', 'Unlocked', 'Scholar')")
                         if (version == 12) db.execSQL("UPDATE dungeons SET targetMinutes = 4200, studyWeekdaysMask = 31 WHERE id = 7")

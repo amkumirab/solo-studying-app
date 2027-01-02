@@ -82,6 +82,40 @@ class LocalBackupTest {
         assertTrue(recovery.isFile)
     }
 
+    @Test fun `version one profiles still restore without inventing protection`() = runBlocking {
+        val dao = database.soloStudyingDao()
+        val original = UserProfileEntity(gold = 340, currentStreak = 4, lastStudyDate = "2026-03-28")
+        dao.insertOrUpdateProfile(original)
+        val archive = JSONObject(ByteArrayOutputStream().also { service.exportTo(it) }.toString("UTF-8"))
+        assertEquals(2, archive.getInt("version"))
+        archive.put("version", 1)
+        val row = archive.getJSONObject("tables").getJSONArray("user_profile").getJSONArray(0)
+        val names = database.openHelper.readableDatabase.query("SELECT * FROM user_profile").use {
+            it.columnNames.sorted()
+        }
+        for (index in names.indices.reversed()) {
+            if (names[index] in setOf("lastProtectedDate", "streakFreezePurchasedOn")) row.remove(index)
+        }
+        dao.insertOrUpdateProfile(UserProfileEntity())
+        service.restore(service.preview(archive.toString().byteInputStream()))
+        assertEquals(original, dao.getProfileSync())
+    }
+
+    @Test fun `a stored freeze survives restore but an invalid date cannot grant protection`() = runBlocking {
+        val dao = database.soloStudyingDao()
+        val profile = UserProfileEntity(
+            gold = 34, streakFreezePurchasedOn = "2026-03-28", lastProtectedDate = "2026-03-18",
+        )
+        dao.insertOrUpdateProfile(profile)
+        val bytes = ByteArrayOutputStream().also { service.exportTo(it) }.toByteArray()
+        dao.insertOrUpdateProfile(UserProfileEntity())
+        val invalid = bytes.decodeToString().replace("2026-03-28", "2026-02-30")
+        assertTrue(runCatching { service.preview(invalid.byteInputStream()) }.isFailure)
+        assertEquals(UserProfileEntity(), dao.getProfileSync())
+        service.restore(service.preview(bytes.inputStream()))
+        assertEquals(profile, dao.getProfileSync())
+    }
+
     @Test fun `invalid versions and duplicate IDs cannot change live data`() = runBlocking {
         val dao = database.soloStudyingDao()
         val original = UserProfileEntity(xp = 235)

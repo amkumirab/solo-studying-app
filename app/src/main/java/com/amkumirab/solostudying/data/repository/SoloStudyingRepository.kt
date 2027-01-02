@@ -8,6 +8,8 @@ import com.amkumirab.solostudying.data.database.SoloStudyingDatabase
 import com.amkumirab.solostudying.data.entity.*
 import com.amkumirab.solostudying.domain.session.SessionNotePolicy
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
+import com.amkumirab.solostudying.domain.streak.STREAK_FREEZE_COST
+import com.amkumirab.solostudying.domain.streak.canBuyFreeze
 import com.amkumirab.solostudying.domain.dungeon.DungeonStudyPlanInput
 import com.amkumirab.solostudying.domain.dungeon.DungeonGoalEdit
 import com.amkumirab.solostudying.domain.dungeon.MAX_GOAL_MINUTES
@@ -348,6 +350,15 @@ class SoloStudyingRepository(private val database: SoloStudyingDatabase) {
 
     suspend fun insertOrUpdateBalance(balance: RewardBalanceEntity) {
         dao.insertOrUpdateBalance(balance)
+    }
+
+    internal suspend fun purchaseStreakFreeze(today: LocalDate): Boolean = database.withTransaction {
+        val profile = dao.getProfileSync() ?: return@withTransaction false
+        if (!profile.canBuyFreeze(today)) return@withTransaction false
+        dao.insertOrUpdateProfile(
+            profile.copy(gold = profile.gold - STREAK_FREEZE_COST, streakFreezePurchasedOn = today.toString()),
+        )
+        true
     }
 
     suspend fun purchaseReward(reward: RewardItemEntity): RewardPurchaseStatus =

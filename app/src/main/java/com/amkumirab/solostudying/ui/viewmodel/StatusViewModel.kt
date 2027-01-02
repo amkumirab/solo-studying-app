@@ -21,6 +21,7 @@ import com.amkumirab.solostudying.domain.insights.calculateLifetimeStudyInsights
 import com.amkumirab.solostudying.domain.insights.calculateRecentStudyInsights
 import com.amkumirab.solostudying.domain.insights.skillProgress
 import com.amkumirab.solostudying.domain.session.SessionReadPeriod
+import com.amkumirab.solostudying.domain.streak.dateToProtect
 import com.amkumirab.solostudying.focus.DistractionHistoryStore
 import com.amkumirab.solostudying.notification.NotificationHelper
 import com.amkumirab.solostudying.notification.NotificationReceiver
@@ -35,9 +36,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -66,7 +67,7 @@ internal fun calculateMissedDayUpdate(
         ?.let { date -> runCatching { LocalDate.parse(date) }.getOrNull() }
         ?: return null
     val missedDays = ChronoUnit.DAYS.between(lastStudyDate, today)
-    if (missedDays <= 1L) return null
+    if (missedDays <= 1L || profile.dateToProtect(today) != null) return null
 
     val redDungeonLevel = missedDays.coerceIn(1L, 3L).toInt()
     val updatedRedDungeonLevel = maxOf(profile.redDungeonDays, redDungeonLevel)
@@ -124,6 +125,7 @@ class StatusViewModel(
     ).flow.cachedIn(viewModelScope)
 
     private val sessionPeriod = MutableStateFlow(SessionReadPeriod.current())
+    internal val currentPeriod = sessionPeriod.asStateFlow()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     internal val weekSessions: StateFlow<WeekSessionHistory> = sessionPeriod.flatMapLatest { period ->
@@ -213,21 +215,18 @@ class StatusViewModel(
 
     init {
         viewModelScope.launch {
-            userProfile.first { true } // Trigger first emission
-            val profile = repository.getProfileSync()
-            if (profile == null) {
-                // Initialize default profile
-                repository.insertOrUpdateProfile(UserProfileEntity())
-            } else {
-                checkStreakOnStartup(profile)
+            val message = repository.runInTransaction {
+                val profile = getProfileSync()
+                if (profile == null) {
+                    insertOrUpdateProfile(UserProfileEntity())
+                    return@runInTransaction null
+                }
+                val update = calculateMissedDayUpdate(profile, todayProvider()) ?: return@runInTransaction null
+                insertOrUpdateProfile(update.profile)
+                update.message
             }
+            if (message != null) showStreakResetToast = message
         }
-    }
-
-    private suspend fun checkStreakOnStartup(profile: UserProfileEntity) {
-        val update = calculateMissedDayUpdate(profile, todayProvider()) ?: return
-        repository.insertOrUpdateProfile(update.profile)
-        showStreakResetToast = update.message
     }
 
     fun finishOnboarding(

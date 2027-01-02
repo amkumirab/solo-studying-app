@@ -17,6 +17,7 @@ import com.amkumirab.solostudying.domain.session.SessionSummary
 import com.amkumirab.solostudying.domain.session.goalSessionSeconds
 import com.amkumirab.solostudying.domain.session.goalCompletedBySession
 import com.amkumirab.solostudying.domain.streak.calculateStreakProgress
+import com.amkumirab.solostudying.domain.streak.dateToProtect
 import com.amkumirab.solostudying.focus.DistractionMonitorService
 import com.amkumirab.solostudying.focus.DistractionHistoryStore
 import com.amkumirab.solostudying.focus.FocusSessionSnapshot
@@ -916,11 +917,12 @@ class BattleViewModel(
         )
 
         val today = LocalDate.now()
+        val protectedDate = if (studyCompleted) profile.dateToProtect(today) else null
         val streakProgress = if (studyCompleted) {
             calculateStreakProgress(
                 currentStreak = profile.currentStreak,
                 longestStreak = profile.longestStreak,
-                lastStudyDate = profile.lastStudyDate,
+                lastStudyDate = protectedDate?.toString() ?: profile.lastStudyDate,
                 today = today,
             )
         } else {
@@ -941,6 +943,11 @@ class BattleViewModel(
                 bonusGold = 100
                 streakMessage = "7-Day Streak Master! Received +$bonusGold Gold"
             }
+        }
+
+        if (protectedDate != null) {
+            val saved = "Streak Freeze covered $protectedDate. Your streak grew by one day, not two."
+            streakMessage = listOfNotNull(saved, streakMessage).joinToString("\n")
         }
 
         val totalGoldGained = adjustedReward.gold + bonusGold
@@ -978,6 +985,8 @@ class BattleViewModel(
                 currentStreak = streakUpdated,
                 longestStreak = longestStreakUpdated,
                 lastStudyDate = if (studyCompleted) today.toString() else profile.lastStudyDate,
+                streakFreezePurchasedOn = if (protectedDate != null) null else profile.streakFreezePurchasedOn,
+                lastProtectedDate = protectedDate?.toString() ?: profile.lastProtectedDate,
                 totalStudyTimeSeconds = profile.totalStudyTimeSeconds + durationSeconds,
                 totalSessionCount = profile.totalSessionCount + 1,
                 totalBossesDefeated = profile.totalBossesDefeated + (if (bossDefeated) 1 else 0),

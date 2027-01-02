@@ -640,6 +640,65 @@ class FocusSessionReliabilityTest {
         assertEquals(SessionEndState.Suspended, viewModel.sessionSummary?.endState)
     }
 
+    @Test fun `stopping early and returning after a longer gap both keep the freeze`() = runBlocking {
+        val today = LocalDate.now()
+        val original = UserProfileEntity(
+            currentStreak = 4, longestStreak = 4, lastStudyDate = today.minusDays(2).toString(),
+            streakFreezePurchasedOn = today.minusDays(5).toString(),
+        )
+        repository.insertOrUpdateProfile(original)
+        val vm = BattleViewModel(repository, context, store) { 5_000_000L }
+        battleViewModel = vm
+        vm.selectAndStartFreeStudy(minutes = 1)
+        waitForCondition { vm.isBattleActive.takeIf { it } }
+        vm.simulateStudySeconds(12)
+        waitForCondition { vm.battleTimeSpentSeconds.takeIf { it == 12L } }
+        vm.suspendCurrentSession()
+        val partial = checkNotNull(repository.getProfileSync())
+        assertEquals(original.streakFreezePurchasedOn, partial.streakFreezePurchasedOn)
+        assertEquals(original.lastStudyDate, partial.lastStudyDate)
+        assertEquals(4, partial.currentStreak)
+        assertNull(partial.lastProtectedDate)
+
+        repository.insertOrUpdateProfile(partial.copy(lastStudyDate = today.minusDays(3).toString()))
+        vm.selectAndStartFreeStudy(minutes = 1)
+        waitForCondition { vm.isBattleActive.takeIf { it } }
+        vm.simulateStudySeconds(60)
+        waitForCondition { vm.sessionSummary?.takeIf { !vm.isBattleActive && it.endState != SessionEndState.Suspended } }
+        val afterGap = checkNotNull(repository.getProfileSync())
+        assertEquals(1, afterGap.currentStreak)
+        assertEquals(4, afterGap.longestStreak)
+        assertEquals(original.streakFreezePurchasedOn, afterGap.streakFreezePurchasedOn)
+        assertNull(afterGap.lastProtectedDate)
+    }
+
+    @Test fun `freeze bridges one date without adding a study day or repeating a milestone`() = runBlocking {
+        val today = LocalDate.now()
+        val lastStudy = today.minusDays(2).toString()
+        repository.insertOrUpdateProfile(UserProfileEntity(
+            currentStreak = 2, longestStreak = 2, lastStudyDate = lastStudy,
+            streakFreezePurchasedOn = lastStudy,
+        ))
+        val vm = BattleViewModel(repository, context, store) { 5_000_000L }
+        battleViewModel = vm
+        repeat(2) { index ->
+            vm.selectAndStartFreeStudy(minutes = 1)
+            waitForCondition { if (vm.isBattleActive) true else null }
+            vm.simulateStudySeconds(60L)
+            waitForCondition { vm.sessionSummary?.takeIf { !vm.isBattleActive && it.sessionId == index + 1L } }
+            assertEquals(index == 0, vm.sessionSummary?.streakMessage?.contains("Streak Freeze") == true)
+        }
+        val profile = checkNotNull(repository.getProfileSync())
+        assertNull(profile.streakFreezePurchasedOn)
+        assertEquals(today.minusDays(1).toString(), profile.lastProtectedDate)
+        assertEquals(today.toString(), profile.lastStudyDate)
+        assertEquals(3, profile.currentStreak)
+        assertEquals(3, profile.longestStreak)
+        assertEquals(120L, profile.totalStudyTimeSeconds)
+        assertEquals(2, profile.totalSessionCount)
+        assertEquals(listOf(1, 51), repository.allSessions.first().map { it.xpEarned }.sorted())
+    }
+
     @Test
     fun `streak milestone reward is granted only once per day`() = runBlocking {
         val calendar = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, -1) }

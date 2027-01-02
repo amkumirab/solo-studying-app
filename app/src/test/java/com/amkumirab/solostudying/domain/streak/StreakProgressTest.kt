@@ -1,5 +1,7 @@
 package com.amkumirab.solostudying.domain.streak
 
+import com.amkumirab.solostudying.data.entity.UserProfileEntity
+import com.amkumirab.solostudying.ui.viewmodel.calculateMissedDayUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,6 +9,27 @@ import org.junit.Test
 import java.time.LocalDate
 
 class StreakProgressTest {
+    private val lastStudy = LocalDate.of(2026, 3, 28)
+    private val covered = UserProfileEntity(
+        gold = 67, currentStreak = 4, longestStreak = 6, lastStudyDate = lastStudy.toString(),
+        streakFreezePurchasedOn = "2026-03-29",
+    )
+
+    @Test fun `returning after one missed date defers the penalty without spending the freeze`() {
+        val today = lastStudy.plusDays(2)
+        assertEquals(null, calculateMissedDayUpdate(covered, today))
+        val broken = checkNotNull(calculateMissedDayUpdate(covered, today.plusDays(1)))
+        assertEquals(covered.copy(currentStreak = 0, gold = 42, redDungeonDays = 3), broken.profile)
+        assertEquals(null, calculateMissedDayUpdate(broken.profile, today.plusDays(1)))
+    }
+
+    @Test fun `a late or invalid purchase cannot rescue an earlier gap`() {
+        val today = lastStudy.plusDays(2)
+        for (invalid in listOf("invalid", today.toString(), today.plusDays(1).toString())) {
+            val late = covered.copy(streakFreezePurchasedOn = invalid)
+            assertEquals(0, calculateMissedDayUpdate(late, today)?.profile?.currentStreak)
+        }
+    }
 
     @Test
     fun `consecutive study dates advance across daylight saving changes`() {
